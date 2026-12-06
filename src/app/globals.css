@@ -1,0 +1,28 @@
+@import 'tailwindcss';
+
+html {
+  overflow-x: hidden;
+}
+
+/* Animación al cambiar de estado (Requirement 6.11). */
+@keyframes plant-grow {
+  from {
+    opacity: 0;
+    transform: scale(0.7) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.plant-enter {
+  animation: plant-grow 0.5s ease-out;
+  transform-origin: 50% 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plant-enter {
+    animation: none;
+  }
+}

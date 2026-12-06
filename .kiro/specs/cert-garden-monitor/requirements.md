@@ -1,0 +1,192 @@
+# Requirements Document
+
+## Introduction
+
+**Cert Garden Monitor** (repositorio `cert-garden-monitor`) es una aplicación web que vigila los certificados HTTPS (TLS) de una lista de dominios y representa cada uno como una planta. El estado de la planta refleja cuántos días faltan para que venza el certificado: una planta sana indica que hay tiempo de sobra, una marchita indica que se acerca el vencimiento y una seca indica que el certificado venció o no se pudo verificar.
+
+La aplicación se abre en el navegador y se puede publicar en un dominio propio. Tiene un menú lateral izquierdo colapsable para cambiar de vista y para que cada usuario administre su propia lista de dominios.
+
+Esta es la **Fase 1** del proyecto. La Fase 2 (radar de Certificate Transparency y detección de phishing) queda fuera de este alcance.
+
+Solo se consulta información pública: el certificado que cualquier servidor HTTPS entrega al conectarse.
+
+## Glossary
+
+- **Sistema**: la aplicación Cert Garden Monitor completa (interfaz web + API + Verificador).
+- **Interfaz web**: la parte que corre en el navegador del usuario.
+- **API**: el servicio en el servidor que recibe pedidos de la Interfaz web y ejecuta el Verificador. Es necesario porque un navegador no puede leer directamente el certificado TLS de otro dominio.
+- **Verificador**: el componente del servidor que se conecta a un dominio y obtiene su certificado.
+- **Mi lista**: la lista de dominios que un usuario eligió vigilar.
+- **Lista de ejemplo**: una lista predefinida de dominios que se muestra a quien abre la aplicación por primera vez.
+- **Días restantes**: días enteros entre la fecha actual (UTC) y la fecha `notAfter` del certificado.
+- **Estado de salud**: una de las categorías `SANA`, `MARCHITA`, `SECA`, `PODRIDA` o `ERROR`.
+- **Certificado vencido**: certificado cuya fecha `notAfter` ya pasó en el momento de la revisión.
+
+## Requirements
+
+### Requirement 1: Ejecución local en el navegador
+
+**User Story:** Como dueña del proyecto, quiero levantar la aplicación en mi computadora con un solo comando y abrirla en el navegador con `localhost`, para probarla sin desplegar nada todavía.
+
+#### Acceptance Criteria
+
+1. WHEN la usuaria clona el repositorio y ejecuta los comandos de instalación y arranque documentados en el `README.md` THEN el Sistema SHALL quedar disponible en `http://localhost:3000`.
+2. WHEN el Sistema arranca THEN la Interfaz web y la API SHALL levantarse juntas con un solo comando, sin configurar bases de datos ni servicios externos.
+3. WHEN la usuaria abre `http://localhost:3000` en un navegador moderno (Chrome, Firefox, Safari o Edge en sus dos últimas versiones) THEN el Sistema SHALL mostrar la Interfaz web.
+4. IF el puerto 3000 está ocupado THEN el Sistema SHALL mostrar en la terminal un mensaje claro que indique cómo usar otro puerto.
+5. WHEN la pantalla mide menos de 768 px de ancho THEN la Interfaz web SHALL adaptarse a móvil sin desplazamiento horizontal.
+6. WHEN se diseñe la solución THEN la arquitectura SHALL permitir publicarla más adelante en un dominio propio sin reescribir la aplicación.
+
+### Requirement 2: Menú lateral colapsable
+
+**User Story:** Como usuario, quiero un menú lateral a la izquierda que pueda colapsar, para moverme entre vistas sin perder espacio en pantalla.
+
+#### Acceptance Criteria
+
+1. WHEN el usuario abre la aplicación en una pantalla de 768 px o más THEN la Interfaz web SHALL mostrar un menú lateral izquierdo expandido, con un ícono y un nombre para cada opción.
+2. WHEN el usuario presiona el botón de colapsar THEN la Interfaz web SHALL reducir el menú a una columna de solo íconos y SHALL ampliar el área de contenido.
+3. WHEN el menú está colapsado y el usuario pasa el cursor o el foco sobre un ícono THEN la Interfaz web SHALL mostrar el nombre de esa opción como tooltip.
+4. WHEN el usuario presiona el botón de expandir THEN la Interfaz web SHALL volver a mostrar el menú completo.
+5. WHEN el usuario recarga la página THEN la Interfaz web SHALL recordar si el menú estaba colapsado o expandido.
+6. WHEN la pantalla mide menos de 768 px THEN la Interfaz web SHALL ocultar el menú y mostrar un botón de menú que lo abra como panel superpuesto; al elegir una opción el panel SHALL cerrarse.
+7. WHEN el usuario elige una opción del menú THEN la Interfaz web SHALL resaltar la opción activa y SHALL cambiar la URL (por ejemplo `/jardin`, `/lista`, `/dominios`), para que cada vista se pueda abrir con un enlace directo.
+8. WHEN el usuario navega con teclado THEN todas las opciones del menú y el botón de colapsar SHALL ser accesibles con Tab y Enter.
+
+### Requirement 3: Vistas disponibles
+
+**User Story:** Como usuario, quiero ver mis certificados de distintas formas, para elegir entre una vista divertida y una vista con datos detallados.
+
+#### Acceptance Criteria
+
+1. WHEN el usuario elige "Jardín" en el menú THEN la Interfaz web SHALL mostrar la vista del jardín descrita en el Requirement 6.
+2. WHEN el usuario elige "Lista" en el menú THEN la Interfaz web SHALL mostrar una tabla con dominio, emisor, fecha de vencimiento, días restantes y estado.
+3. WHEN el usuario está en la vista "Lista" y presiona el encabezado de una columna THEN la Interfaz web SHALL ordenar la tabla por esa columna.
+4. WHEN el usuario elige "Mis dominios" en el menú THEN la Interfaz web SHALL mostrar la pantalla de gestión de dominios descrita en el Requirement 4.
+5. WHEN el usuario cambia de vista THEN la Interfaz web SHALL mostrar los mismos datos de la última revisión, sin volver a consultar los certificados.
+6. WHERE se agregue la Fase 2 THEN el menú SHALL poder incorporar nuevas vistas (como "Radar") sin cambiar la estructura de las existentes.
+
+### Requirement 4: Gestión de la lista de dominios
+
+**User Story:** Como usuario, quiero agregar y quitar desde la interfaz los dominios que quiero vigilar, para armar mi propia lista sin tocar archivos ni código.
+
+#### Acceptance Criteria
+
+1. WHEN el usuario escribe un dominio en el campo "Agregar dominio" y lo confirma THEN el Sistema SHALL agregarlo a Mi lista y SHALL revisar su certificado de inmediato.
+2. WHEN el usuario pega varios dominios a la vez, separados por saltos de línea, comas o espacios THEN el Sistema SHALL agregar cada dominio válido por separado.
+3. WHEN el usuario escribe una URL completa (por ejemplo `https://github.com/usuario`) THEN el Sistema SHALL extraer solo el nombre del dominio (`github.com`).
+4. WHEN un dominio incluye un puerto (por ejemplo `ejemplo.com:8443`) THEN el Sistema SHALL usar ese puerto; en caso contrario SHALL usar el puerto 443.
+5. IF el texto ingresado no es un nombre de dominio válido THEN la Interfaz web SHALL mostrar un error junto al campo y SHALL no agregarlo.
+6. IF el dominio ya está en Mi lista THEN la Interfaz web SHALL avisarlo y SHALL no duplicarlo.
+7. WHEN el usuario presiona "Quitar" en un dominio THEN el Sistema SHALL eliminarlo de Mi lista y de todas las vistas.
+8. IF Mi lista llega a 50 dominios THEN el Sistema SHALL impedir agregar más y SHALL mostrar el motivo.
+9. WHEN el usuario cierra el navegador y vuelve a abrir la aplicación en el mismo navegador THEN el Sistema SHALL conservar Mi lista.
+10. WHEN un usuario abre la aplicación por primera vez y Mi lista está vacía THEN el Sistema SHALL mostrar la Lista de ejemplo (por ejemplo `github.com`, `wikipedia.org`, `expired.badssl.com`) y una invitación a agregar sus propios dominios.
+11. WHEN el usuario presiona "Exportar" THEN el Sistema SHALL descargar Mi lista como archivo de texto; WHEN el usuario importa ese archivo THEN el Sistema SHALL agregar los dominios que contiene.
+
+### Requirement 5: Obtención del certificado
+
+**User Story:** Como usuario, quiero que el Sistema obtenga automáticamente el certificado de cada dominio, para conocer su fecha de vencimiento sin revisarla a mano.
+
+#### Acceptance Criteria
+
+1. WHEN la Interfaz web necesita revisar dominios THEN la Interfaz web SHALL pedírselo a la API, y la API SHALL ejecutar el Verificador en el servidor.
+2. WHEN el Verificador revisa un dominio THEN el Verificador SHALL abrir una conexión TLS usando SNI con el nombre del dominio y obtener el certificado que entrega el servidor.
+3. WHEN el Verificador obtiene un certificado THEN el Verificador SHALL extraer como mínimo: fecha `notAfter`, fecha `notBefore`, emisor (issuer), nombre común (CN) y nombres alternativos (SAN).
+4. WHEN el certificado está vencido, es autofirmado o no coincide con el dominio THEN el Verificador SHALL igualmente leer sus datos y registrar el motivo del problema, en lugar de descartarlo.
+5. IF la conexión no se completa en 10 segundos THEN el Verificador SHALL cancelarla y marcar el dominio con estado `ERROR` y motivo `timeout`.
+6. IF el dominio no resuelve por DNS o rechaza la conexión THEN el Verificador SHALL marcar el dominio con estado `ERROR` y el motivo correspondiente.
+7. WHEN falla la revisión de un dominio THEN el Sistema SHALL continuar revisando los demás.
+8. WHEN se piden varios dominios a la vez THEN el Verificador SHALL revisarlos de forma concurrente, con un máximo configurable de conexiones simultáneas (por defecto 10).
+9. WHEN un dominio ya se revisó hace menos de 1 hora THEN la API SHALL devolver el resultado guardado en caché en lugar de conectarse de nuevo.
+
+### Requirement 6: Vista del jardín
+
+**User Story:** Como usuario, quiero ver mis dominios como un jardín de plantas, para entender el estado de los certificados de forma visual y divertida.
+
+#### Acceptance Criteria
+
+1. WHEN el usuario abre la vista "Jardín" THEN la Interfaz web SHALL mostrar una planta por cada dominio de Mi lista, con el nombre del dominio y los días restantes.
+2. WHEN un dominio tiene estado `SANA` THEN la Interfaz web SHALL mostrar una planta verde y florecida.
+3. WHEN un dominio tiene estado `MARCHITA` THEN la Interfaz web SHALL mostrar una planta inclinada y de color ámbar.
+4. WHEN un dominio tiene estado `SECA` THEN la Interfaz web SHALL mostrar una planta seca y gris.
+5. WHEN un dominio tiene estado `PODRIDA` THEN la Interfaz web SHALL mostrar una planta corrompida (oscura, con hongos o espinas y un borde rojo de peligro) y una etiqueta "Vencido" junto con los días que lleva vencido (por ejemplo "Vencido hace 12 días").
+6. WHEN un dominio tiene estado `PODRIDA` THEN la Interfaz web SHALL distinguirla de las demás plantas con algo más que el color (por ejemplo un ícono de peligro), para que sea reconocible por personas con daltonismo.
+7. WHEN un dominio tiene estado `ERROR` THEN la Interfaz web SHALL mostrar una maceta vacía con un ícono de alerta y el motivo del error.
+8. WHEN el usuario selecciona una planta THEN la Interfaz web SHALL mostrar el detalle del certificado: emisor, fechas de validez, SAN y fecha de la última revisión.
+9. WHEN se muestra el jardín THEN la Interfaz web SHALL ordenar las plantas de la más urgente a la más sana (`PODRIDA`, `ERROR`, `SECA`, `MARCHITA`, `SANA`).
+10. WHEN se muestra el jardín THEN la Interfaz web SHALL incluir una leyenda que explique qué significa cada estado.
+11. WHEN el estado de una planta cambia entre revisiones THEN la Interfaz web SHALL animar la transición de la planta.
+12. WHEN un dominio se está revisando THEN la Interfaz web SHALL mostrar una maceta con una animación de carga en su lugar.
+
+### Requirement 7: Clasificación del estado de salud
+
+**User Story:** Como usuario, quiero que cada certificado tenga un estado claro según los días que le quedan, para saber de un vistazo cuáles necesitan atención.
+
+#### Acceptance Criteria
+
+1. WHEN los días restantes son mayores a 30 THEN el Sistema SHALL asignar el estado `SANA`.
+2. WHEN los días restantes están entre 8 y 30, ambos incluidos, THEN el Sistema SHALL asignar el estado `MARCHITA`.
+3. WHEN los días restantes están entre 0 y 7, ambos incluidos, y el certificado todavía no ha vencido THEN el Sistema SHALL asignar el estado `SECA`.
+4. WHEN el certificado está vencido THEN el Sistema SHALL asignar el estado `PODRIDA`, sin importar si el certificado tiene otros problemas (autofirmado o con un dominio que no coincide).
+5. WHEN la revisión del dominio falló y no se pudo leer ningún certificado THEN el Sistema SHALL asignar el estado `ERROR`.
+6. WHEN se calculan los días restantes THEN el Sistema SHALL usar la hora UTC y redondear hacia abajo al día entero.
+
+### Requirement 8: Actualización de las revisiones
+
+**User Story:** Como usuario, quiero que los datos estén al día sin tener que pensar en ello, y poder forzar una revisión cuando quiera.
+
+#### Acceptance Criteria
+
+1. WHEN el usuario abre la aplicación THEN el Sistema SHALL revisar todos los dominios de Mi lista.
+2. WHILE la aplicación permanece abierta THEN el Sistema SHALL volver a revisar Mi lista cada 6 horas.
+3. WHEN el usuario presiona "Revisar ahora" THEN el Sistema SHALL revisar de nuevo todos los dominios de Mi lista, respetando la caché del Requirement 5.
+4. WHEN se muestra cualquier vista THEN la Interfaz web SHALL indicar la fecha y hora de la última revisión.
+
+### Requirement 9: Seguridad de la API
+
+**User Story:** Como dueña del proyecto, quiero que la API no se pueda usar para llegar a direcciones internas, para que la aplicación ya sea segura cuando la publique.
+
+#### Acceptance Criteria
+
+1. IF un dominio resuelve a una dirección IP privada, de loopback, link-local o de metadatos de la nube (por ejemplo `10.0.0.0/8`, `127.0.0.0/8`, `169.254.169.254`) THEN la API SHALL rechazar la revisión y SHALL devolver el estado `ERROR` con motivo `dirección no permitida`.
+2. IF una petición incluye más de 50 dominios THEN la API SHALL rechazarla con un error de validación.
+3. WHEN el Verificador se conecta a un dominio THEN el Verificador SHALL solo completar el handshake TLS y leer el certificado, sin enviar peticiones HTTP ni descargar contenido.
+
+### Requirement 10: Pruebas
+
+**User Story:** Como desarrolladora, quiero pruebas automáticas ligadas a cada requisito, para comprobar que la implementación cumple la spec.
+
+#### Acceptance Criteria
+
+1. WHEN se ejecuta la suite de pruebas THEN el Sistema SHALL incluir pruebas unitarias para cada umbral del Requirement 7, incluidos los valores límite (30, 8 y 7 días) y el paso de `SECA` a `PODRIDA` (un certificado que vence en 1 segundo frente a uno que venció hace 1 segundo).
+2. WHEN se ejecuta la suite de pruebas THEN el Sistema SHALL incluir pruebas de integración contra `expired.badssl.com`, `self-signed.badssl.com` y `wrong.host.badssl.com`.
+3. WHEN se prueba la lógica de fechas THEN las pruebas SHALL usar un reloj simulado, para no depender de la fecha real.
+4. WHEN se prueba la API THEN las pruebas SHALL verificar que se rechazan las direcciones IP privadas del Requirement 9.
+5. WHEN se prueba la Interfaz web THEN las pruebas SHALL cubrir colapsar y expandir el menú, cambiar de vista y agregar y quitar dominios.
+
+### Requirement 11: Comando de terminal
+
+**User Story:** Como desarrolladora, quiero revisar dominios desde la terminal, para probar el Verificador sin abrir la interfaz web y poder automatizarlo después.
+
+#### Acceptance Criteria
+
+1. WHEN la usuaria ejecuta `npm run check -- <dominio> [<dominio>...]` THEN el Sistema SHALL revisar esos dominios y mostrar una tabla con dominio, fecha de vencimiento, días restantes y estado.
+2. WHEN no se pasan dominios THEN el Sistema SHALL revisar la Lista de ejemplo.
+3. WHERE se pase el flag `--json` THEN el Sistema SHALL imprimir los resultados en formato JSON.
+4. WHEN al menos un dominio tiene estado `SECA`, `PODRIDA` o `ERROR` THEN el comando SHALL terminar con código de salida distinto de 0; en caso contrario SHALL terminar con código 0.
+5. WHEN el comando revisa dominios THEN SHALL usar el mismo Verificador, clasificación y bloqueo de IPs que la API.
+
+## Out of Scope
+
+### Publicación (más adelante)
+
+- Despliegue en la nube y dominio propio con HTTPS.
+- Pipeline de despliegue automático.
+- Rate limiting por IP de origen y restricción de CORS.
+
+### Fase 2
+
+- Radar en vivo de Certificate Transparency.
+- Detección de dominios sospechosos de phishing.
+- Notificaciones por email, Slack o Telegram.
+- Cuentas de usuario y sincronización de Mi lista entre dispositivos.
