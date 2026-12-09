@@ -80,10 +80,14 @@ Solo se consulta información pública: el certificado que cualquier servidor HT
 5. IF el texto ingresado no es un nombre de dominio válido THEN la Interfaz web SHALL mostrar un error junto al campo y SHALL no agregarlo.
 6. IF el dominio ya está en Mi lista THEN la Interfaz web SHALL avisarlo y SHALL no duplicarlo.
 7. WHEN el usuario presiona "Quitar" en un dominio THEN el Sistema SHALL eliminarlo de Mi lista y de todas las vistas.
-8. IF Mi lista llega a 50 dominios THEN el Sistema SHALL impedir agregar más y SHALL mostrar el motivo.
+8. IF Mi lista tiene tantos dominios como el límite configurado (Requirement 4.15) THEN el Sistema SHALL impedir agregar más y SHALL mostrar el motivo (ver Requirement 4.13 y 4.14).
 9. WHEN el usuario cierra el navegador y vuelve a abrir la aplicación en el mismo navegador THEN el Sistema SHALL conservar Mi lista.
 10. WHEN un usuario abre la aplicación por primera vez y Mi lista está vacía THEN el Sistema SHALL mostrar la Lista de ejemplo (por ejemplo `github.com`, `wikipedia.org`, `expired.badssl.com`) y una invitación a agregar sus propios dominios.
 11. WHEN el usuario presiona "Exportar lista (.txt)" THEN el Sistema SHALL descargar Mi lista como archivo de texto; WHEN el usuario importa ese archivo THEN el Sistema SHALL agregar los dominios que contiene (ver Requirement 16).
+12. WHEN el usuario agrega o importa varios dominios THEN la Interfaz web SHALL mostrar un resumen con la cantidad de dominios agregados y, por separado, la cantidad omitida con su motivo (repetido, inválido o por encima del límite), con la lista detallada desplegable en lugar de mostrar todos los dominios en un solo párrafo.
+13. WHEN Mi lista llega exactamente al límite sin rechazar ningún dominio THEN la Interfaz web SHALL mostrar un aviso informativo, no un mensaje de error.
+14. WHEN el usuario intenta agregar dominios con Mi lista llena, o una importación supera el límite THEN la Interfaz web SHALL mostrar un error que indique cuántos dominios no se agregaron.
+15. WHEN se configura el Sistema THEN el límite de dominios de Mi lista y el límite de dominios por petición a la API SHALL definirse cada uno en un único valor de configuración, de modo que cambiarlos no requiera modificar el código en más de un lugar. Ambos valores SHALL ser 50 por defecto.
 
 ### Requirement 5: Obtención del certificado
 
@@ -251,6 +255,11 @@ Solo se consulta información pública: el certificado que cualquier servidor HT
 6. WHEN se genera un reporte THEN el reporte SHALL incluir la fecha de generación y los datos de la última revisión, sin volver a consultar los certificados.
 7. IF un valor del reporte CSV empieza con `=`, `+`, `-` o `@` THEN el Sistema SHALL escaparlo para que una hoja de cálculo no lo ejecute como fórmula.
 8. WHEN se muestra la vista "Lista" THEN la Interfaz web SHALL ofrecer también los botones "Reporte CSV" y "Reporte PDF".
+9. WHEN el usuario elige un archivo para importar THEN la Interfaz web SHALL mostrar una vista previa antes de agregar nada, con: el nombre del archivo, la cantidad de dominios válidos que se agregarían, la cantidad de repetidos, inválidos y por encima del límite, y la lista de dominios desplegable.
+10. WHEN se muestra la vista previa THEN la Interfaz web SHALL ofrecer los botones "Importar <n> dominios" y "Cancelar"; SHALL no agregar ningún dominio hasta que el usuario confirme.
+11. WHEN el usuario presiona "Cancelar" o cierra la vista previa THEN Mi lista SHALL quedar exactamente igual que antes.
+12. IF el archivo no contiene ningún dominio válido para agregar THEN la vista previa SHALL explicar el motivo y SHALL no mostrar el botón de importar.
+13. WHEN el usuario confirma la importación THEN el Sistema SHALL agregar los dominios y mostrar el resumen del Requirement 4.12.
 
 ## Out of Scope
 
