@@ -57,6 +57,7 @@ Ejecuta los comandos de verificación documentados en el steering o en el README
 ### F. Documentación
 - El `README.md` explica cómo instalar, arrancar y probar, y esas instrucciones funcionan.
 - Los textos de ayuda o la guía dentro de la app coinciden con el comportamiento real.
+- Si existe `docs/arquitectura.md`, sus diagramas y explicaciones coinciden con el código actual: mismos componentes, mismas conexiones, mismos flujos y mismo formato de datos. Si el steering tiene reglas de documentación viva (por ejemplo `.kiro/steering/docs.md`), comprueba que se cumplieron.
 
 ## Paso 4: Proponer qué hacer con cada desfase
 
@@ -107,5 +108,5 @@ Solo cuando la usuaria apruebe el plan, total o parcialmente:
 1. **Primero la spec, después el código.** Actualiza `requirements.md`, luego `design.md`, luego `tasks.md` y luego el steering, en ese orden.
 2. En `requirements.md`, conserva la numeración existente: agrega requisitos nuevos al final y marca los eliminados como `(Eliminado en <fecha>: motivo)` en lugar de renumerar.
 3. Agrega en `tasks.md` una tarea por cada corrección de código aprobada, ligada a su requisito. No corrijas código dentro de esta skill: las correcciones se ejecutan como tareas normales.
-4. Actualiza el `README.md` si el desfase era de documentación.
+4. Actualiza el `README.md` y `docs/arquitectura.md` si el desfase era de documentación. El mapa de arquitectura siempre se basa en el código real.
 5. Al terminar, vuelve a ejecutar esta revisión y confirma que el estado sea **Sincronizada** o **Desfases menores**.
