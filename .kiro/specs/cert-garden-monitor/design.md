@@ -69,6 +69,23 @@ Para publicarlo más adelante basta con `npm run build && npm start` en cualquie
   - `1`: al menos uno está Seca, Podrida o Error.
   - `2`: uso incorrecto (dominio inválido, más de 50 dominios u opción desconocida).
 
+## Requirements 12 a 16
+
+- **Modo (Req 12).** Tailwind usa la clase `dark` del `<html>` (`@custom-variant dark`). Un script en `layout.tsx` la pone antes de pintar, con el modo guardado en `cgm.theme` o, si no hay, el del sistema. Así no hay parpadeo.
+- **Idioma (Req 13).** `lib/i18n/es.ts` define el diccionario y `en.ts` lo traduce con el mismo tipo. Una prueba verifica que tengan las mismas claves. El idioma se guarda en `cgm.locale`. Los errores se traducen por su código (`error`), no por el texto que manda la API. La API y el comando de terminal siguen en español.
+- **Guía (Req 14).** La ruta `/guia` usa datos simulados (`sample-garden.ts`) para mostrar todos los estados. La Lista de ejemplo suma `no-existe.invalid`: el dominio `.invalid` está reservado y nunca resuelve, así que siempre da Error. Seca y Marchita no se pueden garantizar con dominios reales porque dependen de las fechas reales, y por eso se muestran en la guía.
+- **Diseño (Req 15).**
+  - La planta Sana es una margarita lila.
+  - En Sana, Marchita y Seca, la tarjeta muestra "Expira en" y, en la línea siguiente, los días.
+  - La tarjeta Podrida usa `bg-red-50` en modo claro y `bg-stone-950` en modo oscuro, siempre con borde rojo y calavera.
+  - `DomainName` agrega `<wbr>` después de cada punto, para que el dominio se corte ahí.
+  - Las vistas no tienen ancho máximo y ocupan todo el espacio junto al menú.
+  - El idioma se elige con dos botones (ES y EN) con `aria-pressed`, en lugar de la lista desplegable nativa.
+- **Reporte CSV (Req 16.4 y 16.7).** Separado por comas, con BOM UTF-8 y todas las celdas entre comillas. Los valores que empiezan con `= + - @` llevan un `'` delante. El emisor viene del certificado del sitio, así que no es confiable. En Excel configurado con `;` como separador puede ser necesario usar "Datos > Desde texto".
+- **Reporte PDF (Req 16.5).** No usa ninguna librería: se muestra un reporte que solo se ve al imprimir (`print:block`), se oculta el resto (`print:hidden`) y se abre `window.print()`. El usuario elige "Guardar como PDF".
+- **Reintento TLS.** Ante `ECONNRESET`, el Verificador reintenta hasta 3 veces dentro del límite de 10 s. Algunos servidores cortan conexiones de vez en cuando; badssl.com lo hacía en 1 de cada 5 intentos.
+- **Pruebas e2e.** Usan `next build && next start` en el puerto 3100, para no chocar con un `npm run dev` abierto.
+
 ## Dependencias
 
 Todas son del stack de `tech.md` salvo una. TLS, DNS, X.509 y bloqueo de IP usan módulos nativos de Node.

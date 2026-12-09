@@ -51,6 +51,8 @@ Solo se consulta información pública: el certificado que cualquier servidor HT
 6. WHEN la pantalla mide menos de 768 px THEN la Interfaz web SHALL ocultar el menú y mostrar un botón de menú que lo abra como panel superpuesto; al elegir una opción el panel SHALL cerrarse.
 7. WHEN el usuario elige una opción del menú THEN la Interfaz web SHALL resaltar la opción activa y SHALL cambiar la URL (por ejemplo `/jardin`, `/lista`, `/dominios`), para que cada vista se pueda abrir con un enlace directo.
 8. WHEN el usuario navega con teclado THEN todas las opciones del menú y el botón de colapsar SHALL ser accesibles con Tab y Enter.
+9. WHEN se muestra el botón de colapsar o expandir THEN la Interfaz web SHALL mostrarlo solo con un ícono (sin texto), con un nombre accesible para lectores de pantalla y un tooltip que diga "Colapsar menú" o "Expandir menú".
+10. WHEN se muestra el menú THEN ningún otro elemento de la pantalla SHALL taparlo ni superponerse a sus botones.
 
 ### Requirement 3: Vistas disponibles
 
@@ -81,7 +83,7 @@ Solo se consulta información pública: el certificado que cualquier servidor HT
 8. IF Mi lista llega a 50 dominios THEN el Sistema SHALL impedir agregar más y SHALL mostrar el motivo.
 9. WHEN el usuario cierra el navegador y vuelve a abrir la aplicación en el mismo navegador THEN el Sistema SHALL conservar Mi lista.
 10. WHEN un usuario abre la aplicación por primera vez y Mi lista está vacía THEN el Sistema SHALL mostrar la Lista de ejemplo (por ejemplo `github.com`, `wikipedia.org`, `expired.badssl.com`) y una invitación a agregar sus propios dominios.
-11. WHEN el usuario presiona "Exportar" THEN el Sistema SHALL descargar Mi lista como archivo de texto; WHEN el usuario importa ese archivo THEN el Sistema SHALL agregar los dominios que contiene.
+11. WHEN el usuario presiona "Exportar lista (.txt)" THEN el Sistema SHALL descargar Mi lista como archivo de texto; WHEN el usuario importa ese archivo THEN el Sistema SHALL agregar los dominios que contiene (ver Requirement 16).
 
 ### Requirement 5: Obtención del certificado
 
@@ -106,7 +108,7 @@ Solo se consulta información pública: el certificado que cualquier servidor HT
 #### Acceptance Criteria
 
 1. WHEN el usuario abre la vista "Jardín" THEN la Interfaz web SHALL mostrar una planta por cada dominio de Mi lista, con el nombre del dominio y los días restantes.
-2. WHEN un dominio tiene estado `SANA` THEN la Interfaz web SHALL mostrar una planta verde y florecida.
+2. WHEN un dominio tiene estado `SANA` THEN la Interfaz web SHALL mostrar una planta verde y florecida, una margarita lila (ver Requirement 15).
 3. WHEN un dominio tiene estado `MARCHITA` THEN la Interfaz web SHALL mostrar una planta inclinada y de color ámbar.
 4. WHEN un dominio tiene estado `SECA` THEN la Interfaz web SHALL mostrar una planta seca y gris.
 5. WHEN un dominio tiene estado `PODRIDA` THEN la Interfaz web SHALL mostrar una planta corrompida (oscura, con hongos o espinas y un borde rojo de peligro) y una etiqueta "Vencido" junto con los días que lleva vencido (por ejemplo "Vencido hace 12 días").
@@ -175,6 +177,69 @@ Solo se consulta información pública: el certificado que cualquier servidor HT
 3. WHERE se pase el flag `--json` THEN el Sistema SHALL imprimir los resultados en formato JSON.
 4. WHEN al menos un dominio tiene estado `SECA`, `PODRIDA` o `ERROR` THEN el comando SHALL terminar con código de salida distinto de 0; en caso contrario SHALL terminar con código 0.
 5. WHEN el comando revisa dominios THEN SHALL usar el mismo Verificador, clasificación y bloqueo de IPs que la API.
+
+### Requirement 12: Modo claro y oscuro
+
+**User Story:** Como usuario, quiero elegir entre modo claro y modo oscuro, para usar la aplicación cómodamente a cualquier hora.
+
+#### Acceptance Criteria
+
+1. WHEN el usuario abre la aplicación por primera vez THEN la Interfaz web SHALL usar el modo (claro u oscuro) que tenga configurado su sistema.
+2. WHEN el usuario presiona el botón de cambio de modo THEN la Interfaz web SHALL cambiar entre modo claro y modo oscuro de inmediato, sin recargar la página.
+3. WHEN el usuario recarga la página o vuelve a abrir la aplicación THEN la Interfaz web SHALL recordar el modo elegido, sin mostrar un parpadeo del otro modo al cargar.
+4. WHEN se muestra el botón de cambio de modo THEN la Interfaz web SHALL indicar con un ícono el modo al que se va a cambiar y SHALL tener un nombre accesible.
+
+### Requirement 13: Idioma español e inglés
+
+**User Story:** Como usuario, quiero cambiar el idioma de la interfaz entre español e inglés, para que la aplicación la pueda usar cualquier persona.
+
+#### Acceptance Criteria
+
+1. WHEN el usuario abre la aplicación por primera vez THEN la Interfaz web SHALL mostrarse en español.
+2. WHEN el usuario elige otro idioma en el selector de idioma THEN la Interfaz web SHALL mostrar todos sus textos en ese idioma de inmediato, sin recargar la página ni volver a revisar los certificados.
+3. WHEN el usuario recarga la página THEN la Interfaz web SHALL recordar el idioma elegido.
+4. WHEN cambia el idioma THEN las fechas, los nombres de los estados, los motivos de error y los textos de los reportes exportados SHALL mostrarse en ese idioma.
+5. WHEN cambia el idioma THEN la Interfaz web SHALL actualizar el idioma declarado de la página, para que los lectores de pantalla lo pronuncien bien.
+
+### Requirement 14: Guía de estados
+
+**User Story:** Como usuario, quiero una sección que explique todos los estados de las plantas, para consultarlos en cualquier momento aunque ya tenga mis propios dominios.
+
+#### Acceptance Criteria
+
+1. WHEN el usuario elige "Guía" en el menú THEN la Interfaz web SHALL mostrar la vista `/guia` con todos los estados: Sana, Marchita, Seca, Podrida y Error.
+2. WHEN se muestra la guía THEN cada estado SHALL incluir su planta, su nombre, su ícono y la regla que lo define (por ejemplo "más de 30 días para que venza").
+3. WHEN se muestra la guía THEN la Interfaz web SHALL incluir un jardín de muestra con datos simulados, claramente marcado como ejemplo, donde aparezca una planta de cada estado.
+4. WHEN el usuario ya agregó dominios propios THEN la guía SHALL seguir disponible en el menú y SHALL mostrar el mismo contenido.
+5. WHEN se muestra la Lista de ejemplo THEN la Interfaz web SHALL incluir al menos un dominio que produzca el estado Error, y SHALL incluir un enlace a la guía para ver todos los estados.
+
+### Requirement 15: Diseño de las plantas y del contenido
+
+**User Story:** Como usuario, quiero que las plantas y las pantallas se vean ordenadas y legibles, para entender el jardín de un vistazo en cualquier modo.
+
+#### Acceptance Criteria
+
+1. WHEN un dominio tiene estado Sana THEN la Interfaz web SHALL mostrar siempre la misma planta: una margarita lila de cinco pétalos.
+2. WHEN una planta muestra los días restantes (Sana, Marchita o Seca) THEN la Interfaz web SHALL mostrar el texto "Expira en" y, en la línea siguiente, la cantidad de días (por ejemplo "74 días").
+3. WHEN un dominio tiene estado Podrida y la Interfaz web está en modo claro THEN la tarjeta SHALL usar un fondo claro con el borde rojo de peligro, no un fondo negro; en modo oscuro SHALL usar un fondo oscuro.
+4. WHEN el nombre de un dominio no cabe en una línea THEN la Interfaz web SHALL cortarlo después de un punto (por ejemplo "tienda.example." / "com") y no en medio de una palabra.
+5. WHEN se muestra cualquier vista en una pantalla ancha THEN el contenido SHALL ocupar todo el ancho disponible junto al menú, sin dejar una franja vacía a la derecha.
+6. WHEN se muestra el selector de idioma THEN SHALL tener el mismo estilo que los demás botones de la barra superior (bordes, colores y modo oscuro), sin la lista desplegable nativa del navegador.
+
+### Requirement 16: Importar y exportar
+
+**User Story:** Como usuario, quiero saber qué archivos puedo importar y poder descargar un reporte de mis certificados, para compartir el estado de mis dominios.
+
+#### Acceptance Criteria
+
+1. WHEN se muestra el botón "Importar" THEN la Interfaz web SHALL indicar junto a él qué archivo acepta: un archivo de texto `.txt` con un dominio por línea (también se aceptan comas o espacios), como el que se descarga con "Exportar lista".
+2. IF el usuario elige un archivo que no es `.txt` THEN la Interfaz web SHALL mostrar un error que explique qué tipo de archivo se acepta y SHALL no agregar nada.
+3. WHEN el usuario presiona "Exportar lista (.txt)" THEN el Sistema SHALL descargar Mi lista como archivo de texto, con un dominio por línea.
+4. WHEN el usuario presiona "Reporte CSV" THEN el Sistema SHALL descargar un archivo `.csv` con una fila por dominio y las columnas dominio, estado, días restantes, válido desde, válido hasta, emisor, problemas y última revisión, que se abra correctamente en Excel y Google Sheets (incluidas tildes y eñes).
+5. WHEN el usuario presiona "Reporte PDF" THEN el Sistema SHALL abrir el diálogo de impresión del navegador con un reporte limpio (sin menú ni botones) que se pueda guardar como PDF.
+6. WHEN se genera un reporte THEN el reporte SHALL incluir la fecha de generación y los datos de la última revisión, sin volver a consultar los certificados.
+7. IF un valor del reporte CSV empieza con `=`, `+`, `-` o `@` THEN el Sistema SHALL escaparlo para que una hoja de cálculo no lo ejecute como fórmula.
+8. WHEN se muestra la vista "Lista" THEN la Interfaz web SHALL ofrecer también los botones "Reporte CSV" y "Reporte PDF".
 
 ## Out of Scope
 

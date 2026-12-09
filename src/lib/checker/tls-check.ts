@@ -135,6 +135,7 @@ export function buildResult(host: string, port: number, raw: Buffer, authError: 
 }
 
 const TLS_ERROR_CODES = new Set(['ECONNRESET', 'EPROTO', 'ERR_SSL_WRONG_VERSION_NUMBER']);
+const MAX_ATTEMPTS = 3;
 
 async function fetchCertificate(
   host: string,
@@ -156,14 +157,19 @@ async function fetchCertificate(
 
   let lastError: CheckErrorCode = 'connection_error';
   for (const ip of ips) {
-    try {
-      return await handshake(ip, port, host, signal);
-    } catch (err) {
-      if (err instanceof CheckError) throw err;
-      const code = (err as NodeJS.ErrnoException).code ?? '';
-      if (code === 'ECONNREFUSED') lastError = 'connection_refused';
-      else if (TLS_ERROR_CODES.has(code) || code.startsWith('ERR_SSL')) throw new CheckError('tls_error');
-      else lastError = 'connection_error';
+    // Un corte de conexión (ECONNRESET) suele ser pasajero: se reintenta una vez, dentro del mismo límite de tiempo.
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      try {
+        return await handshake(ip, port, host, signal);
+      } catch (err) {
+        if (err instanceof CheckError) throw err;
+        const code = (err as NodeJS.ErrnoException).code ?? '';
+        if (code === 'ECONNRESET' && attempt < MAX_ATTEMPTS && !signal.aborted) continue;
+        if (code === 'ECONNREFUSED') lastError = 'connection_refused';
+        else if (TLS_ERROR_CODES.has(code) || code.startsWith('ERR_SSL')) throw new CheckError('tls_error');
+        else lastError = 'connection_error';
+        break;
+      }
     }
   }
   throw new CheckError(lastError);

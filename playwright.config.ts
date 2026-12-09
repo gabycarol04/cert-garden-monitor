@@ -11,10 +11,11 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  // Versión de producción: no choca con un "npm run dev" abierto y prueba lo mismo que se publicaría.
   webServer: {
-    command: `npx next dev -p ${PORT}`,
+    command: `npx next build && npx next start -p ${PORT}`,
     url: `http://localhost:${PORT}/jardin`,
-    timeout: 240_000,
-    reuseExistingServer: true,
+    timeout: 480_000,
+    reuseExistingServer: false,
   },
 });

@@ -4,21 +4,16 @@ import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { daysLabel, formatDate } from '@/lib/client/format';
 import { statusRank } from '@/lib/health/classify';
-import { es } from '@/lib/i18n/es';
 import type { CertResult } from '@/types/cert';
 import { ExampleNotice } from './ExampleNotice';
 import { useGarden } from './GardenProvider';
+import { useI18n } from './I18nProvider';
+import { ReportButtons } from './ReportButtons';
 import { StatusBadge } from './StatusBadge';
 
-type SortKey = 'domain' | 'issuer' | 'notAfter' | 'days' | 'status';
+type SortKey = 'domain' | 'issuer' | 'expires' | 'days' | 'status';
 
-const COLUMNS: { key: SortKey; label: string }[] = [
-  { key: 'domain', label: es.table.domain },
-  { key: 'issuer', label: es.table.issuer },
-  { key: 'notAfter', label: es.table.expires },
-  { key: 'days', label: es.table.days },
-  { key: 'status', label: es.table.status },
-];
+const COLUMNS: SortKey[] = ['domain', 'issuer', 'expires', 'days', 'status'];
 
 interface Row {
   domain: string;
@@ -33,7 +28,7 @@ function sortValue({ domain, result: r }: Row, key: SortKey): string | number {
       return domain;
     case 'issuer':
       return r?.issuer ?? '\uffff';
-    case 'notAfter':
+    case 'expires':
       return r?.notAfter ? Date.parse(r.notAfter) : LAST;
     case 'days':
       return r?.daysRemaining ?? LAST;
@@ -42,8 +37,9 @@ function sortValue({ domain, result: r }: Row, key: SortKey): string | number {
   }
 }
 
-/** Vista Lista con tabla ordenable (Requirement 3.2 y 3.3). */
+/** Vista Lista con tabla ordenable (Requirement 3.2, 3.3 y 16.8). */
 export function ListView() {
+  const { t } = useI18n();
   const { domains, results, isExample } = useGarden();
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'status', dir: 1 });
 
@@ -64,13 +60,16 @@ export function ListView() {
     setSort((s) => (s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: 1 }));
 
   return (
-    <div>
+    <div className="flex flex-col gap-4">
       {isExample && <ExampleNotice />}
+      <div className="flex flex-wrap justify-end gap-2">
+        <ReportButtons />
+      </div>
       <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-stone-200 dark:border-stone-800">
             <tr>
-              {COLUMNS.map(({ key, label }) => {
+              {COLUMNS.map((key) => {
                 const active = sort.key === key;
                 const Icon = active ? (sort.dir === 1 ? ArrowUp : ArrowDown) : ArrowUpDown;
                 return (
@@ -85,7 +84,7 @@ export function ListView() {
                       onClick={() => toggle(key)}
                       className="inline-flex items-center gap-1 font-semibold hover:text-emerald-700 dark:hover:text-emerald-400"
                     >
-                      {label}
+                      {t.table[key]}
                       <Icon className={`size-3.5 ${active ? '' : 'opacity-40'}`} aria-hidden="true" />
                     </button>
                   </th>
@@ -98,8 +97,8 @@ export function ListView() {
               <tr key={domain} className="border-b border-stone-100 last:border-0 dark:border-stone-800">
                 <td className="px-4 py-3 font-medium whitespace-nowrap">{domain}</td>
                 <td className="px-4 py-3 whitespace-nowrap">{r?.issuer ?? '—'}</td>
-                <td className="px-4 py-3 whitespace-nowrap">{formatDate(r?.notAfter ?? null)}</td>
-                <td className="px-4 py-3 whitespace-nowrap">{r ? daysLabel(r) : es.garden.loading}</td>
+                <td className="px-4 py-3 whitespace-nowrap">{formatDate(r?.notAfter ?? null, t.locale)}</td>
+                <td className="px-4 py-3 whitespace-nowrap">{r ? daysLabel(r, t) : t.garden.loading}</td>
                 <td className="px-4 py-3">{r ? <StatusBadge status={r.status} /> : '—'}</td>
               </tr>
             ))}

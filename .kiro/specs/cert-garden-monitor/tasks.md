@@ -48,6 +48,32 @@
   - `src/lib/checker/cli.ts`, `scripts/check.ts` y `tests/unit/cli.test.ts`.
   - _Requirements: 11.1–11.5_
 
+- [x] 14. Botón de colapsar solo con ícono e indicador de Next.js abajo a la derecha
+  - _Requirements: 2.9, 2.10_
+
+- [x] 15. Modo claro y oscuro
+  - `ThemeToggle`, script sin parpadeo en `layout.tsx`.
+  - _Requirements: 12.1–12.4_
+
+- [x] 16. Español e inglés
+  - `lib/i18n/en.ts`, `I18nProvider`, `LanguageSelect`.
+  - _Requirements: 13.1–13.5_
+
+- [x] 17. Guía de estados y jardín de muestra
+  - `/guia`, `GuideView`, `sample-garden.ts`, dominio de ejemplo `no-existe.invalid`.
+  - _Requirements: 14.1–14.5_
+
+- [x] 18. Diseño de plantas y contenido
+  - Margarita lila, "Expira en", tarjeta Podrida clara en modo claro, cortes de dominio después del punto, ancho completo y selector de idioma ES/EN.
+  - _Requirements: 6.2, 15.1–15.6_
+
+- [x] 19. Importar .txt con ayuda, exportar lista, reporte CSV y PDF
+  - `ReportButtons`, `report.ts`.
+  - _Requirements: 4.11, 16.1–16.8_
+
+- [x] 20. Reintento ante cortes de conexión del servidor (`ECONNRESET`)
+  - _Requirements: 5.2, 10.2_
+
 - [ ] 12. Verificación final
   - [x] 12.1 `npm run lint` sin errores
   - [x] 12.2 `npm test` (89 pruebas, unitarias e integración)

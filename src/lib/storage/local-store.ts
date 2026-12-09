@@ -1,4 +1,5 @@
 import { MAX_DOMAINS } from '@/lib/domains/parse';
+import { DEFAULT_LOCALE, isLocale, type Locale } from '@/lib/i18n';
 
 /**
  * Valor guardado en localStorage que React puede leer con useSyncExternalStore.
@@ -71,3 +72,19 @@ export const domainsStore = createLocalStore<string[]>('cgm.domains', EMPTY, (ra
 
 /** Menú colapsado o expandido (Requirement 2.5). */
 export const sidebarStore = createLocalStore<boolean>('cgm.sidebarCollapsed', false, (raw) => JSON.parse(raw) === true);
+
+/** Idioma elegido (Requirement 13.3). */
+export const localeStore = createLocalStore<Locale>('cgm.locale', DEFAULT_LOCALE, (raw) => {
+  const value: unknown = JSON.parse(raw);
+  return isLocale(value) ? value : DEFAULT_LOCALE;
+});
+
+/** Clave del modo elegido (Requirement 12.3). Se lee también en el script de layout.tsx. */
+export const THEME_KEY = 'cgm.theme';
+export type Theme = 'light' | 'dark';
+
+/** Modo elegido; null mientras el usuario no elija y se siga al sistema (Requirement 12.1). */
+export const themeStore = createLocalStore<Theme | null>(THEME_KEY, null, (raw) => {
+  const value: unknown = JSON.parse(raw);
+  return value === 'light' || value === 'dark' ? value : null;
+});

@@ -2,13 +2,15 @@
 
 import { X } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
-import { daysLabel, formatDate, formatDateTime } from '@/lib/client/format';
-import { es } from '@/lib/i18n/es';
+import { daysLabel, errorText, formatDate, formatDateTime } from '@/lib/client/format';
 import type { CertResult } from '@/types/cert';
+import { DomainName } from './DomainName';
+import { useI18n } from './I18nProvider';
 import { StatusBadge } from './StatusBadge';
 
 /** Detalle del certificado (Requirement 6.8). */
 export function CertDetail({ result, onClose }: { result: CertResult; onClose: () => void }) {
+  const { t } = useI18n();
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     ref.current?.focus();
@@ -16,14 +18,14 @@ export function CertDetail({ result, onClose }: { result: CertResult; onClose: (
 
   const rows: [string, ReactNode][] =
     result.status === 'ERROR'
-      ? [[es.detail.reason, result.errorMessage]]
+      ? [[t.detail.reason, errorText(result, t)]]
       : [
-          [es.detail.issuer, result.issuer ?? '—'],
-          [es.detail.commonName, result.commonName ?? '—'],
-          [es.detail.validFrom, formatDate(result.notBefore)],
-          [es.detail.validTo, formatDate(result.notAfter)],
+          [t.detail.issuer, result.issuer ?? '—'],
+          [t.detail.commonName, result.commonName ?? '—'],
+          [t.detail.validFrom, formatDate(result.notBefore, t.locale)],
+          [t.detail.validTo, formatDate(result.notAfter, t.locale)],
           [
-            es.detail.san,
+            t.detail.san,
             result.san.length ? (
               <ul className="list-inside list-disc">
                 {result.san.map((s) => (
@@ -35,12 +37,12 @@ export function CertDetail({ result, onClose }: { result: CertResult; onClose: (
             ),
           ],
           ...(result.issues.length
-            ? ([[es.detail.issues, result.issues.map((i) => es.issues[i]).join(', ')]] as [string, string][])
+            ? ([[t.detail.issues, result.issues.map((i) => t.issues[i]).join(', ')]] as [string, string][])
             : []),
         ];
   rows.push([
-    es.detail.lastCheck,
-    `${formatDateTime(result.checkedAt)}${result.cached ? ` ${es.detail.cached}` : ''}`,
+    t.detail.lastCheck,
+    `${formatDateTime(result.checkedAt, t.locale)}${result.cached ? ` ${t.detail.cached}` : ''}`,
   ]);
 
   return (
@@ -52,16 +54,16 @@ export function CertDetail({ result, onClose }: { result: CertResult; onClose: (
     >
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
-          <h2 id="detalle-titulo" className="text-lg font-semibold break-all">
-            {result.domain}
+          <h2 id="detalle-titulo" className="text-lg font-semibold">
+            <DomainName domain={result.domain} />
           </h2>
           <StatusBadge status={result.status} />
-          <span className="text-sm">{daysLabel(result)}</span>
+          <span className="text-sm">{daysLabel(result, t)}</span>
         </div>
         <button
           type="button"
           onClick={onClose}
-          aria-label={es.detail.close}
+          aria-label={t.detail.close}
           className="rounded-lg p-1.5 hover:bg-stone-100 dark:hover:bg-stone-800"
         >
           <X className="size-5" aria-hidden="true" />

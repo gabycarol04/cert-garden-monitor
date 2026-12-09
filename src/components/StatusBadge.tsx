@@ -1,6 +1,8 @@
+'use client';
+
 import { AlertTriangle, Flower, Leaf, Skull, Wind } from 'lucide-react';
-import { es } from '@/lib/i18n/es';
 import type { HealthStatus } from '@/types/cert';
+import { useI18n } from './I18nProvider';
 
 /** Ícono por estado: los estados no dependen solo del color. */
 export const STATUS_ICON = {
@@ -20,13 +22,14 @@ const STYLE: Record<HealthStatus, string> = {
 };
 
 export function StatusBadge({ status }: { status: HealthStatus }) {
+  const { t } = useI18n();
   const Icon = STATUS_ICON[status];
   return (
     <span
       className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-sm font-medium whitespace-nowrap ${STYLE[status]}`}
     >
       <Icon className="size-3.5" aria-hidden="true" />
-      {es.status[status]}
+      {t.status[status]}
     </span>
   );
 }

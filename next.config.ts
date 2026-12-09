@@ -2,6 +2,8 @@ import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // El indicador de desarrollo de Next.js va abajo a la derecha para no tapar el menú (Requirement 2.10).
+  devIndicators: { position: 'bottom-right' },
   async headers() {
     return [
       {

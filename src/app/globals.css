@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 
+/* El modo oscuro lo controla la clase "dark" del <html>, no solo el sistema (Requirement 12). */
+@custom-variant dark (&:where(.dark, .dark *));
+
 html {
   overflow-x: hidden;
 }
@@ -24,5 +27,18 @@ html {
 @media (prefers-reduced-motion: reduce) {
   .plant-enter {
     animation: none;
+  }
+}
+
+/* Reporte PDF: al imprimir solo se ve el reporte, siempre en modo claro (Requirement 16.5). */
+@media print {
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+    color-scheme: light;
+  }
+  @page {
+    margin: 1.5cm;
   }
 }

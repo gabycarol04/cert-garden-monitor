@@ -1,7 +1,9 @@
 import type { CertIssue, CheckErrorCode, HealthStatus } from '@/types/cert';
 
-/** Todos los textos que ve el usuario. */
+/** Textos en español. Es el idioma por defecto (Requirement 13.1) y define la forma del diccionario. */
 export const es = {
+  /** Idioma para fechas y para el atributo lang de la página. */
+  locale: 'es',
   appName: 'Cert Garden Monitor',
   skipToContent: 'Saltar al contenido',
 
@@ -10,6 +12,7 @@ export const es = {
     garden: 'Jardín',
     list: 'Lista',
     domains: 'Mis dominios',
+    guide: 'Guía',
     collapse: 'Colapsar menú',
     expand: 'Expandir menú',
     open: 'Abrir menú',
@@ -21,6 +24,17 @@ export const es = {
     never: 'todavía no',
     checking: 'Revisando…',
     checkNow: 'Revisar ahora',
+  },
+
+  theme: {
+    toDark: 'Cambiar a modo oscuro',
+    toLight: 'Cambiar a modo claro',
+  },
+
+  language: {
+    label: 'Idioma',
+    es: 'Español',
+    en: 'English',
   },
 
   status: {
@@ -65,10 +79,28 @@ export const es = {
     label: 'Jardín de certificados',
     loading: 'Revisando…',
     seeDetail: 'Ver detalle',
+    expiresIn: 'Expira en',
     legend: 'Leyenda',
     exampleNotice: 'Estás viendo una lista de ejemplo.',
     exampleCta: 'Agrega tus propios dominios',
-    exampleSuffix: 'para armar tu jardín.',
+    exampleSuffix: 'para armar tu jardín, o',
+    guideCta: 'mira la guía con todos los estados',
+  },
+
+  guide: {
+    intro:
+      'Cada dominio es una planta. Su aspecto depende de cuántos días faltan para que venza el certificado HTTPS. Esta guía muestra todos los estados posibles.',
+    statesTitle: 'Estados de las plantas',
+    advice: {
+      HEALTHY: 'No hace falta hacer nada.',
+      WILTING: 'Conviene renovar el certificado pronto.',
+      DRY: 'Renueva el certificado cuanto antes: está por vencer.',
+      ROTTEN: 'Los navegadores ya muestran una advertencia a los visitantes. Renuévalo de inmediato.',
+      ERROR: 'Revisa que el dominio esté bien escrito y que el sitio funcione con HTTPS.',
+    } satisfies Record<HealthStatus, string>,
+    sampleTitle: 'Jardín de muestra',
+    sampleNote: 'Ejemplo con datos simulados: así se ve un jardín con plantas en todos los estados.',
+    sampleBadge: 'Ejemplo',
   },
 
   detail: {
@@ -90,7 +122,6 @@ export const es = {
     expires: 'Vence',
     days: 'Días restantes',
     status: 'Estado',
-    sortBy: (col: string) => `Ordenar por ${col}`,
   },
 
   domains: {
@@ -109,11 +140,36 @@ export const es = {
     noDomains: 'Todavía no agregaste dominios.',
     remove: 'Quitar',
     removeLabel: (d: string) => `Quitar ${d}`,
-    export: 'Exportar',
-    import: 'Importar',
-    fileTooLarge: 'El archivo es demasiado grande.',
     exampleIntro: (list: string) =>
       `Tu lista está vacía, así que el jardín muestra una lista de ejemplo (${list}). Agrega tus propios dominios para empezar.`,
+    importTitle: 'Importar',
+    import: 'Importar archivo .txt',
+    importHint:
+      'Acepta un archivo de texto (.txt) con un dominio por línea. También sirven comas o espacios. Es el mismo formato que descarga "Exportar lista (.txt)".',
+    wrongFileType: (name: string) =>
+      `"${name}" no es un archivo .txt. Solo se aceptan archivos de texto (.txt) con un dominio por línea.`,
+    fileTooLarge: 'El archivo es demasiado grande.',
+    exportTitle: 'Exportar',
+    exportList: 'Exportar lista (.txt)',
+  },
+
+  report: {
+    csv: 'Reporte CSV',
+    pdf: 'Reporte PDF',
+    title: 'Reporte de certificados',
+    generatedAt: 'Generado el',
+    fileName: 'reporte-certificados',
+    columns: {
+      domain: 'Dominio',
+      status: 'Estado',
+      days: 'Días restantes',
+      validFrom: 'Válido desde',
+      validTo: 'Válido hasta',
+      issuer: 'Emisor',
+      issues: 'Problemas',
+      lastCheck: 'Última revisión',
+    },
+    pending: 'Sin revisar todavía',
   },
 
   api: {
@@ -126,4 +182,6 @@ export const es = {
     tooMany: (max: number) => `No se pueden revisar más de ${max} dominios por petición.`,
     invalidDomain: (d: string) => `Dominio no válido: ${d}`,
   },
-} as const;
+};
+
+export type Dictionary = typeof es;

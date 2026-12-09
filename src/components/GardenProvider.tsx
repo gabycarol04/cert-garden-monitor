@@ -4,7 +4,6 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, u
 import type { ReactNode } from 'react';
 import { ApiError, requestCheck } from '@/lib/client/api-client';
 import { EXAMPLE_DOMAINS, MAX_DOMAINS, parseTarget, splitDomainInput, targetKey } from '@/lib/domains/parse';
-import { es } from '@/lib/i18n/es';
 import { domainsStore } from '@/lib/storage/local-store';
 import type { CertResult } from '@/types/cert';
 
@@ -28,7 +27,8 @@ interface GardenState {
   results: Readonly<Record<string, CertResult>>;
   pending: ReadonlySet<string>;
   lastCheckedAt: Date | null;
-  apiError: string | null;
+  /** Fallo de la última consulta: null si salió bien; status null si no hubo respuesta. */
+  apiError: { status: number | null } | null;
   addFromText: (text: string) => AddReport;
   remove: (domain: string) => void;
   checkNow: () => void;
@@ -45,7 +45,7 @@ export function GardenProvider({ children }: { children: ReactNode }) {
   const [results, setResults] = useState<Record<string, CertResult>>({});
   const [pending, setPending] = useState<ReadonlySet<string>>(() => new Set());
   const [lastCheckedAt, setLastCheckedAt] = useState<Date | null>(null);
-  const [apiError, setApiError] = useState<string | null>(null);
+  const [apiError, setApiError] = useState<{ status: number | null } | null>(null);
 
   const isExample = myDomains.length === 0;
   const domains = shownDomains(myDomains);
@@ -63,7 +63,7 @@ export function GardenProvider({ children }: { children: ReactNode }) {
       setLastCheckedAt(new Date());
       setApiError(null);
     } catch (err) {
-      setApiError(err instanceof ApiError ? err.message : es.api.unreachable);
+      setApiError({ status: err instanceof ApiError ? err.status : null });
     } finally {
       setPending((prev) => {
         const next = new Set(prev);
