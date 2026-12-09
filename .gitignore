@@ -1,8 +1,36 @@
+# Dependencias
 node_modules/
+
+# Compilación de Next.js
 .next/
 out/
 next-env.d.ts
 *.tsbuildinfo
+
+# Variables de entorno (pueden contener secretos)
+.env*
+
+# Pruebas
 playwright-report/
 test-results/
-.env*
+blob-report/
+playwright/.cache/
+coverage/
+
+# Revisiones de la skill ui-ux-review (capturas)
+.kiro/reviews/
+
+# Pruebas
+coverage/
+blob-report/
+playwright/.cache/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Archivos del sistema operativo
+.DS_Store
+Thumbs.db
+Zone.Identifier
+*:Zone.Identifier
