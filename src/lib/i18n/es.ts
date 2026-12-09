@@ -149,11 +149,24 @@ export const es = {
       `Puedes pegar varios separados por comas, espacios o saltos de línea. Llevas ${count} de ${max}.`,
     add: 'Agregar',
     empty: 'Escribe al menos un dominio.',
-    invalid: (list: string) => `No es un dominio válido: ${list}`,
-    duplicate: (list: string) => `Ya está en Mi lista: ${list}`,
-    overLimit: (max: number, list: string) => `Se alcanzó el máximo de ${max} dominios. No se agregó: ${list}`,
-    full: (max: number) => `Llegaste al máximo de ${max} dominios. Quita alguno para poder agregar otro.`,
-    added: (list: string) => `Agregado: ${list}`,
+    summaryAdded: (n: number) =>
+      n === 0 ? 'No se agregó ningún dominio.' : n === 1 ? 'Se agregó 1 dominio.' : `Se agregaron ${n} dominios.`,
+    summaryOmitted: (n: number) => (n === 1 ? 'Se omitió 1.' : `Se omitieron ${n}.`),
+    groupDuplicates: (n: number) => `Repetidos (${n})`,
+    groupInvalid: (n: number) => `No válidos (${n})`,
+    groupOverLimit: (n: number) => `Sin espacio en Mi lista (${n})`,
+    overLimitError: (n: number, max: number) =>
+      n === 1
+        ? `1 dominio no se agregó porque Mi lista llegó al máximo de ${max}.`
+        : `${n} dominios no se agregaron porque Mi lista llegó al máximo de ${max}.`,
+    fullInfo: (count: number, max: number) =>
+      `Mi lista está llena (${count} de ${max}). Para agregar o importar dominios, quita alguno de la lista.`,
+    previewTitle: (name: string) => `Vista previa de ${name}`,
+    previewWillAdd: (n: number) => (n === 1 ? 'Se agregará 1 dominio.' : `Se agregarán ${n} dominios.`),
+    importConfirm: (n: number) => (n === 1 ? 'Importar 1 dominio' : `Importar ${n} dominios`),
+    cancel: 'Cancelar',
+    previewNothing: 'Este archivo no tiene ningún dominio para agregar.',
+    previewEmpty: 'El archivo está vacío.',
     myList: 'Mi lista',
     noDomains: 'Todavía no agregaste dominios.',
     remove: 'Quitar',

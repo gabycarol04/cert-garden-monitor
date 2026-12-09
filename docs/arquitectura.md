@@ -49,6 +49,9 @@ flowchart TD
   V -->|/jardin| GV[GardenView]
   V -->|/lista| LV[ListView]
   V -->|/dominios| DV[DomainsView]
+  DV --> AS[AddSummary]
+  DV --> IP[ImportPreview]
+  AS & IP --> DG[DomainGroups]
   V -->|/guia| GU[GuideView]
   GV --> PC[PlantCard / LoadingCard]
   GV --> CD[CertDetail]
@@ -69,6 +72,10 @@ flowchart TD
   - **`GardenView`:** el jardín. Ordena las plantas de la más urgente a la más sana.
   - **`ListView`:** la tabla ordenable.
   - **`DomainsView`:** agregar, quitar, importar y exportar dominios.
+    - **`planAdd`** (`lib/domains/plan-add.ts`): una función pura que decide qué se agrega y qué se omite (repetido, no válido o sin espacio). La comparten el campo de texto y la importación.
+    - **`AddSummary`:** muestra el resultado, con una línea de números y un bloque desplegable por motivo (**`DomainGroups`**).
+    - **`ImportPreview`:** al elegir un archivo `.txt`, muestra una vista previa sin guardar nada. Al confirmar, vuelve a calcular contra Mi lista actual y guarda.
+    - Con Mi lista llena, el campo y el botón de importar se desactivan, sin desaparecer, y se muestra un aviso informativo.
   - **`GuideView`:** la explicación de los estados y un jardín de muestra con datos simulados (`lib/client/sample-garden.ts`).
 - **`PlantCard` y `LoadingCard`:** la tarjeta de cada dominio. Todas tienen la misma estructura y la misma altura:
   - el dibujo;
@@ -91,9 +98,10 @@ sequenceDiagram
   participant T as checkDomain (tls-check.ts)
   participant D as Dominio
 
+  Note over UI: requestCheck divide Mi lista en tandas de REQUEST_DOMAIN_LIMIT (con 50 y 50, una sola)
   UI->>R: POST /api/check { domains }
   R->>H: cuerpo de la petición
-  H->>H: valida JSON, de 1 a 50 dominios, formato de cada dominio
+  H->>H: valida JSON, de 1 a REQUEST_DOMAIN_LIMIT (50) dominios, formato de cada dominio
   H->>C: checkMany(dominios)
   loop cada dominio (máximo 10 a la vez)
     alt revisado hace menos de 1 hora
@@ -114,7 +122,7 @@ sequenceDiagram
 
 1. **`route.ts`:** recibe la petición y se la pasa a `handleCheckRequest`.
 2. **`handleCheckRequest`** (`lib/checker/handle-request.ts`): revisa que el cuerpo sea válido. Responde:
-   - **400** si el JSON está mal, si la lista está vacía, si tiene más de 50 dominios o si algún dominio es inválido.
+   - **400** si el JSON está mal, si la lista está vacía, si tiene más dominios que el Límite por petición (`REQUEST_DOMAIN_LIMIT`, 50) o si algún dominio es inválido.
    - **413** si el cuerpo pasa de 20 KB.
 3. **`CertChecker`** (`lib/checker/service.ts`): revisa varios dominios a la vez, con un máximo de 10 en paralelo. Si un dominio se revisó hace menos de una hora, devuelve el resultado guardado. Los errores no se guardan, porque suelen ser pasajeros. Si un dominio falla, los demás siguen.
 4. **`checkDomain`** (`lib/checker/tls-check.ts`):
@@ -124,6 +132,24 @@ sequenceDiagram
    - Si el servidor corta la conexión, reintenta hasta 3 veces.
    - Todo tiene un límite de 10 segundos.
 5. **`classifyCertificate`** (`lib/health/classify.ts`): decide el estado según la fecha de vencimiento y la hora actual en UTC.
+
+## Límites
+
+```mermaid
+flowchart LR
+  L["lib/config/limits.ts<br/>LIST_DOMAIN_LIMIT = 50<br/>REQUEST_DOMAIN_LIMIT = 50"]
+  L -->|Límite de Mi lista| P[planAdd y DomainsView]
+  L -->|Límite por petición| H[handleCheckRequest y comando de terminal]
+  L -->|Límite por petición| A["requestCheck (tandas)"]
+```
+
+Los dos límites se definen en un solo archivo, `lib/config/limits.ts`:
+- **Límite de Mi lista:** cuántos dominios se pueden guardar.
+- **Límite por petición:** cuántos dominios acepta la API en una sola petición.
+
+Si se cambia uno, todo lo demás se ajusta solo:
+- **Tandas:** si Mi lista tuviera más dominios que el Límite por petición, `requestCheck` los manda en tandas, una tras otra, y la revisión se ve como una sola. Si una tanda falla, se conservan los resultados de las demás.
+- **Tamaño de la petición:** el tamaño máximo del cuerpo (`MAX_BODY_BYTES`) se calcula a partir del Límite por petición, y nunca baja de 20 KB.
 
 ## Comando de terminal
 
@@ -173,7 +199,7 @@ Todo se guarda en `localStorage` (`lib/storage/local-store.ts`). Nada se envía 
 
 | Clave | Qué guarda |
 |---|---|
-| `cgm.domains` | Mi lista (hasta 50 dominios) |
+| `cgm.domains` | Mi lista, hasta `LIST_DOMAIN_LIMIT` dominios (50). Si el límite bajara, no se recorta: la lista queda llena |
 | `cgm.sidebarCollapsed` | Si el menú está colapsado |
 | `cgm.locale` | El idioma elegido (`es` o `en`) |
 | `cgm.theme` | El modo elegido (`light` o `dark`); si no existe, se sigue el del sistema |
@@ -182,4 +208,4 @@ Los resultados de las revisiones no se guardan: viven en memoria mientras la pes
 
 ---
 
-Última actualización: 2026-12-08 — creación del mapa e inclusión de tarjetas uniformes (PlantCard/LoadingCard)
+Última actualización: 2026-12-08 — límites en `lib/config/limits.ts`, revisión en tandas, `planAdd`, `AddSummary`, `ImportPreview` y `DomainGroups`

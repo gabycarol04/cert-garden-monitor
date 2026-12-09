@@ -231,7 +231,10 @@ test.describe('Requirement 16: importar y exportar', () => {
     await expect(page.getByText(/"dominios\.json" no es un archivo \.txt/)).toBeVisible();
     await expect(page.getByText('Todavía no agregaste dominios.')).toBeVisible();
 
+    await expect(page.getByTestId('import-preview')).toHaveCount(0);
     await input.setInputFiles({ name: 'mis.txt', mimeType: 'text/plain', buffer: Buffer.from('uno.com\ndos.com, tres.com') });
+    // Req 16.10: se confirma en la vista previa.
+    await page.getByRole('button', { name: 'Importar 3 dominios' }).click();
     await expect(page.getByRole('list', { name: 'Mi lista' }).getByRole('listitem')).toHaveCount(3);
   });
 

@@ -1,7 +1,5 @@
 /** Validación y normalización de dominios (Requirement 4.2 a 4.5). Compartida por la API y la interfaz. */
 
-export const MAX_DOMAINS = 50;
-
 /**
  * Lista de ejemplo (Requirement 4.10 y 14.5). "no-existe.invalid" usa el dominio reservado .invalid,
  * que nunca resuelve por DNS, para mostrar el estado Error.

@@ -1,9 +1,14 @@
-import { MAX_DOMAINS, parseTarget, type Target } from '@/lib/domains/parse';
+import { REQUEST_DOMAIN_LIMIT } from '@/lib/config/limits';
+import { parseTarget, type Target } from '@/lib/domains/parse';
 import { es } from '@/lib/i18n/es';
 import type { CheckErrorBody, CheckResponseBody } from '@/types/cert';
 import type { CertChecker } from './service';
 
-export const MAX_BODY_BYTES = 20_000;
+/**
+ * Tamaño máximo del cuerpo. Sale del Límite por petición (un dominio con puerto mide como mucho
+ * 259 caracteres) para que subir el límite no haga fallar peticiones válidas. Nunca baja de 20 KB.
+ */
+export const MAX_BODY_BYTES = Math.max(20_000, REQUEST_DOMAIN_LIMIT * 300 + 1_000);
 
 export type HandledResponse =
   | { status: 200; body: CheckResponseBody }
@@ -25,7 +30,9 @@ export async function handleCheckRequest(rawBody: string, checker: CertChecker):
     return { status: 400, body: { error: es.api.mustBeList } };
   }
   if (domains.length === 0) return { status: 400, body: { error: es.api.empty } };
-  if (domains.length > MAX_DOMAINS) return { status: 400, body: { error: es.api.tooMany(MAX_DOMAINS) } };
+  if (domains.length > REQUEST_DOMAIN_LIMIT) {
+    return { status: 400, body: { error: es.api.tooMany(REQUEST_DOMAIN_LIMIT) } };
+  }
 
   const targets: Target[] = [];
   for (const d of domains) {

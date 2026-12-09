@@ -21,6 +21,9 @@ Solo se consulta información pública: el certificado que cualquier servidor HT
 - **Días restantes**: días enteros entre la fecha actual (UTC) y la fecha `notAfter` del certificado.
 - **Estado de salud**: una de las categorías `SANA`, `MARCHITA`, `SECA`, `PODRIDA` o `ERROR`.
 - **Certificado vencido**: certificado cuya fecha `notAfter` ya pasó en el momento de la revisión.
+- **Límite de Mi lista**: cantidad máxima de dominios que se pueden guardar en Mi lista (50 por defecto).
+- **Límite por petición**: cantidad máxima de dominios que la API acepta en una sola petición (50 por defecto).
+- **Dominio repetido**: dominio que ya está en Mi lista, o que aparece más de una vez en el mismo texto o archivo, después de normalizarlo (por ejemplo `A.com` y `https://a.com/x` son el mismo dominio). Nunca se agrega dos veces.
 
 ## Requirements
 
@@ -77,17 +80,18 @@ Solo se consulta información pública: el certificado que cualquier servidor HT
 2. WHEN el usuario pega varios dominios a la vez, separados por saltos de línea, comas o espacios THEN el Sistema SHALL agregar cada dominio válido por separado.
 3. WHEN el usuario escribe una URL completa (por ejemplo `https://github.com/usuario`) THEN el Sistema SHALL extraer solo el nombre del dominio (`github.com`).
 4. WHEN un dominio incluye un puerto (por ejemplo `ejemplo.com:8443`) THEN el Sistema SHALL usar ese puerto; en caso contrario SHALL usar el puerto 443.
-5. IF el texto ingresado no es un nombre de dominio válido THEN la Interfaz web SHALL mostrar un error junto al campo y SHALL no agregarlo.
-6. IF el dominio ya está en Mi lista THEN la Interfaz web SHALL avisarlo y SHALL no duplicarlo.
+5. IF el texto ingresado no es un nombre de dominio válido THEN la Interfaz web SHALL no agregarlo y SHALL indicarlo en el resumen del Requirement 4.12, junto al campo.
+6. IF el dominio es un Dominio repetido THEN la Interfaz web SHALL no duplicarlo y SHALL indicarlo en el resumen del Requirement 4.12, junto al campo.
 7. WHEN el usuario presiona "Quitar" en un dominio THEN el Sistema SHALL eliminarlo de Mi lista y de todas las vistas.
-8. IF Mi lista tiene tantos dominios como el límite configurado (Requirement 4.15) THEN el Sistema SHALL impedir agregar más y SHALL mostrar el motivo (ver Requirement 4.13 y 4.14).
+8. IF Mi lista tiene tantos dominios como el Límite de Mi lista THEN la Interfaz web SHALL desactivar el campo "Agregar dominio", su botón "Agregar" y el botón "Importar archivo .txt", sin quitarlos de la pantalla, y SHALL mostrar junto a ellos un aviso informativo (no de error) que explique que están desactivados porque Mi lista está llena y que hay que quitar algún dominio para agregar otro (ver Requirement 4.13 y 4.14).
 9. WHEN el usuario cierra el navegador y vuelve a abrir la aplicación en el mismo navegador THEN el Sistema SHALL conservar Mi lista.
 10. WHEN un usuario abre la aplicación por primera vez y Mi lista está vacía THEN el Sistema SHALL mostrar la Lista de ejemplo (por ejemplo `github.com`, `wikipedia.org`, `expired.badssl.com`) y una invitación a agregar sus propios dominios.
-11. WHEN el usuario presiona "Exportar lista (.txt)" THEN el Sistema SHALL descargar Mi lista como archivo de texto; WHEN el usuario importa ese archivo THEN el Sistema SHALL agregar los dominios que contiene (ver Requirement 16).
-12. WHEN el usuario agrega o importa varios dominios THEN la Interfaz web SHALL mostrar un resumen con la cantidad de dominios agregados y, por separado, la cantidad omitida con su motivo (repetido, inválido o por encima del límite), con la lista detallada desplegable en lugar de mostrar todos los dominios en un solo párrafo.
-13. WHEN Mi lista llega exactamente al límite sin rechazar ningún dominio THEN la Interfaz web SHALL mostrar un aviso informativo, no un mensaje de error.
-14. WHEN el usuario intenta agregar dominios con Mi lista llena, o una importación supera el límite THEN la Interfaz web SHALL mostrar un error que indique cuántos dominios no se agregaron.
-15. WHEN se configura el Sistema THEN el límite de dominios de Mi lista y el límite de dominios por petición a la API SHALL definirse cada uno en un único valor de configuración, de modo que cambiarlos no requiera modificar el código en más de un lugar. Ambos valores SHALL ser 50 por defecto.
+11. WHEN el usuario presiona "Exportar lista (.txt)" THEN el Sistema SHALL descargar Mi lista como archivo de texto; WHEN el usuario importa ese archivo y confirma la vista previa THEN el Sistema SHALL agregar los dominios que contiene (ver Requirement 16.9 a 16.13).
+12. WHEN el usuario agrega, pega o importa uno o más dominios THEN la Interfaz web SHALL mostrar un resumen con la cantidad de dominios agregados y, por separado, la cantidad omitida por cada motivo (repetido, inválido o por encima del Límite de Mi lista), con una lista desplegable por motivo en lugar de mostrar todos los dominios en un solo párrafo; IF se omitió algún dominio THEN el resumen SHALL mostrarse como advertencia, y en caso contrario como confirmación.
+13. WHEN Mi lista llega exactamente al Límite de Mi lista sin omitir ningún dominio THEN la Interfaz web SHALL mostrar un aviso informativo, no un mensaje de error.
+14. IF un texto pegado o una importación contiene más dominios válidos de los que caben en Mi lista THEN el Sistema SHALL agregar solo los que caben, en el orden en que aparecen, y la Interfaz web SHALL mostrar un error que indique cuántos dominios no se agregaron por el Límite de Mi lista.
+15. El Sistema SHALL definir el Límite de Mi lista y el Límite por petición cada uno en un único valor de configuración, con 50 por defecto, de modo que cambiar cualquiera de los dos no requiera modificar el código en más de un lugar.
+16. WHEN Mi lista tiene más dominios que el Límite por petición THEN el Sistema SHALL revisar todos los dominios de Mi lista y SHALL mostrar los resultados igual que si fueran una sola revisión.
 
 ### Requirement 5: Obtención del certificado
 
@@ -155,7 +159,7 @@ Solo se consulta información pública: el certificado que cualquier servidor HT
 #### Acceptance Criteria
 
 1. IF un dominio resuelve a una dirección IP privada, de loopback, link-local o de metadatos de la nube (por ejemplo `10.0.0.0/8`, `127.0.0.0/8`, `169.254.169.254`) THEN la API SHALL rechazar la revisión y SHALL devolver el estado `ERROR` con motivo `dirección no permitida`.
-2. IF una petición incluye más de 50 dominios THEN la API SHALL rechazarla con un error de validación.
+2. IF una petición incluye más dominios que el Límite por petición (Requirement 4.15) THEN la API SHALL rechazarla con un error de validación.
 3. WHEN el Verificador se conecta a un dominio THEN el Verificador SHALL solo completar el handshake TLS y leer el certificado, sin enviar peticiones HTTP ni descargar contenido.
 
 ### Requirement 10: Pruebas
@@ -243,7 +247,7 @@ Solo se consulta información pública: el certificado que cualquier servidor HT
 
 ### Requirement 16: Importar y exportar
 
-**User Story:** Como usuario, quiero saber qué archivos puedo importar y poder descargar un reporte de mis certificados, para compartir el estado de mis dominios.
+**User Story:** Como usuario, quiero saber qué archivos puedo importar, revisar qué se va a agregar antes de confirmarlo y poder descargar un reporte de mis certificados, para compartir el estado de mis dominios.
 
 #### Acceptance Criteria
 
@@ -255,11 +259,13 @@ Solo se consulta información pública: el certificado que cualquier servidor HT
 6. WHEN se genera un reporte THEN el reporte SHALL incluir la fecha de generación y los datos de la última revisión, sin volver a consultar los certificados.
 7. IF un valor del reporte CSV empieza con `=`, `+`, `-` o `@` THEN el Sistema SHALL escaparlo para que una hoja de cálculo no lo ejecute como fórmula.
 8. WHEN se muestra la vista "Lista" THEN la Interfaz web SHALL ofrecer también los botones "Reporte CSV" y "Reporte PDF".
-9. WHEN el usuario elige un archivo para importar THEN la Interfaz web SHALL mostrar una vista previa antes de agregar nada, con: el nombre del archivo, la cantidad de dominios válidos que se agregarían, la cantidad de repetidos, inválidos y por encima del límite, y la lista de dominios desplegable.
-10. WHEN se muestra la vista previa THEN la Interfaz web SHALL ofrecer los botones "Importar <n> dominios" y "Cancelar"; SHALL no agregar ningún dominio hasta que el usuario confirme.
+9. WHEN el usuario elige un archivo `.txt` válido para importar THEN la Interfaz web SHALL mostrar una vista previa antes de agregar nada, con: el nombre del archivo, la cantidad de dominios que se agregarían, la cantidad de dominios repetidos, inválidos y por encima del Límite de Mi lista, y una lista desplegable por cada grupo.
+10. WHEN se muestra la vista previa THEN la Interfaz web SHALL ofrecer los botones "Importar <n> dominio(s)" (en singular si n es 1) y "Cancelar", traducidos al idioma elegido, y SHALL no agregar ningún dominio hasta que el usuario confirme.
 11. WHEN el usuario presiona "Cancelar" o cierra la vista previa THEN Mi lista SHALL quedar exactamente igual que antes.
-12. IF el archivo no contiene ningún dominio válido para agregar THEN la vista previa SHALL explicar el motivo y SHALL no mostrar el botón de importar.
-13. WHEN el usuario confirma la importación THEN el Sistema SHALL agregar los dominios y mostrar el resumen del Requirement 4.12.
+12. IF el archivo no contiene ningún dominio para agregar THEN la vista previa SHALL indicar la cantidad por cada motivo (archivo vacío, repetidos, inválidos o por encima del Límite de Mi lista) y SHALL no mostrar el botón de importar.
+13. WHEN el usuario confirma la importación THEN el Sistema SHALL volver a calcular los dominios contra Mi lista actual, SHALL agregarlos una sola vez aunque se presione el botón más de una vez, SHALL revisar sus certificados de inmediato (Requirement 4.1) y SHALL mostrar el resumen del Requirement 4.12 con los números finales.
+14. WHEN se muestra la vista previa THEN la Interfaz web SHALL mostrarla como un panel dentro de la sección "Importar" de "Mis dominios" (no como una ventana encima del contenido), SHALL mover el foco a ese panel, SHALL permitir cerrarlo con "Cancelar" o con la tecla Esc y, al cerrarlo, SHALL devolver el foco al botón "Importar archivo .txt".
+15. IF el usuario elige un archivo de más de 100 KB THEN la Interfaz web SHALL mostrar un error de tamaño antes de la vista previa y SHALL no agregar nada, igual que con un archivo que no es `.txt` (Requirement 16.2).
 
 ## Out of Scope
 

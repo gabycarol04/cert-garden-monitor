@@ -1,4 +1,3 @@
-import { MAX_DOMAINS } from '@/lib/domains/parse';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/lib/i18n';
 
 /**
@@ -63,12 +62,15 @@ function createLocalStore<T>(key: string, fallback: T, parse: (raw: string) => T
 
 const EMPTY: string[] = [];
 
-/** Mi lista (Requirement 4.9). */
-export const domainsStore = createLocalStore<string[]>('cgm.domains', EMPTY, (raw) => {
+/** Lee Mi lista guardada. No la recorta aunque supere el Límite de Mi lista: queda llena (Requirement 4.8). */
+export function parseStoredDomains(raw: string): string[] {
   const value: unknown = JSON.parse(raw);
   if (!Array.isArray(value)) return EMPTY;
-  return value.filter((d): d is string => typeof d === 'string').slice(0, MAX_DOMAINS);
-});
+  return [...new Set(value.filter((d): d is string => typeof d === 'string'))];
+}
+
+/** Mi lista (Requirement 4.9). */
+export const domainsStore = createLocalStore<string[]>('cgm.domains', EMPTY, parseStoredDomains);
 
 /** Menú colapsado o expandido (Requirement 2.5). */
 export const sidebarStore = createLocalStore<boolean>('cgm.sidebarCollapsed', false, (raw) => JSON.parse(raw) === true);

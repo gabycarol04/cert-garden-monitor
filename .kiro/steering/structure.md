@@ -16,13 +16,17 @@ cert-garden-monitor/
 │   │   ├── jardin/page.tsx          # Vista Jardín
 │   │   ├── lista/page.tsx           # Vista Lista
 │   │   ├── dominios/page.tsx        # Vista Mis dominios
+│   │   ├── guia/page.tsx            # Vista Guía
 │   │   └── api/check/route.ts       # Endpoint de la API que revisa dominios
 │   ├── components/                  # Componentes de interfaz (menú, plantas, tabla, formularios)
 │   │   └── plants/                  # Un SVG por estado: sana, marchita, seca, podrida, error, cargando
 │   ├── lib/
+│   │   ├── config/                  # Valores de configuración compartidos (límites de dominios)
+│   │   ├── client/                  # Lógica del navegador: cliente de la API, formatos, reportes, vistas del menú
+│   │   ├── i18n/                    # Textos de la interfaz en español e inglés
 │   │   ├── checker/                 # Verificador TLS, resolución DNS, bloqueo de IPs, caché (solo servidor)
 │   │   ├── health/                  # Clasificación de estados y cálculo de días restantes (lógica pura)
-│   │   ├── domains/                 # Validación y normalización de dominios (compartida)
+│   │   ├── domains/                 # Validación, normalización y cálculo de qué se agrega (compartida)
 │   │   └── storage/                 # Acceso a localStorage (solo navegador)
 │   └── types/                       # Tipos compartidos entre la API y la interfaz
 ├── scripts/

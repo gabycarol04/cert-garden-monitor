@@ -17,8 +17,8 @@ Para publicarlo más adelante basta con `npm run build && npm start` en cualquie
 `POST /api/check` con el cuerpo `{ "domains": ["github.com", "ejemplo.com:8443"] }`.
 
 - Responde 200 con `{ "results": CertResult[] }`, un resultado por dominio. Un fallo no detiene a los demás (Req 5.7).
-- Responde 400 con `{ "error": "<motivo en español>" }` si el JSON es inválido, si la lista está vacía o tiene más de 50 dominios (Req 9.2), o si algún dominio no es válido.
-- Responde 413 si el cuerpo pasa de 20 KB.
+- Responde 400 con `{ "error": "<motivo en español>" }` si el JSON es inválido, si la lista está vacía, si tiene más dominios que `REQUEST_DOMAIN_LIMIT` (50, Req 9.2) o si algún dominio no es válido.
+- Responde 413 si el cuerpo pasa de `MAX_BODY_BYTES`. Ese valor se calcula a partir de `REQUEST_DOMAIN_LIMIT` (ver "Límites" más abajo); con 50 dominios sigue siendo 20 KB.
 
 `CertResult` (`src/types/cert.ts`) incluye: `domain`, `host`, `port`, `status`, `daysRemaining`, `expiredDays`, `notAfter`, `notBefore`, `issuer`, `commonName`, `san`, `issues`, `error`, `errorMessage`, `checkedAt` y `cached`.
 
@@ -28,6 +28,11 @@ Para publicarlo más adelante basta con `npm run build && npm start` en cualquie
 |---|---|---|
 | `lib/health/classify.ts` | `classifyCertificate(notAfter, now)`, función pura, y orden de urgencia | 6.9, 7 |
 | `lib/domains/parse.ts` | Extrae el dominio de URLs, puerto y validación. Lo usan la API y la interfaz | 4.2–4.5 |
+| `lib/config/limits.ts` | Los dos límites: `LIST_DOMAIN_LIMIT` y `REQUEST_DOMAIN_LIMIT` (50 cada uno) | 4.15 |
+| `lib/domains/plan-add.ts` | `planAdd(entrada, miLista, límite)`, función pura: qué se agrega y qué se omite, y por qué | 4.2, 4.5, 4.6, 4.12–4.14, 16.9, 16.12 |
+| `lib/client/api-client.ts` | `requestCheck` reparte los dominios en tandas de `REQUEST_DOMAIN_LIMIT` | 4.16 |
+| `components/AddSummary.tsx` | Resumen de agregados y omitidos, con listas desplegables | 4.12–4.14 |
+| `components/ImportPreview.tsx` | Panel de vista previa de importación | 16.9–16.14 |
 | `lib/checker/ip-guard.ts` | `isAllowedIp` con `net.BlockList` | 9.1 |
 | `lib/checker/tls-check.ts` | DNS, bloqueo de IP, `tls.connect` con SNI, lectura con `X509Certificate` | 5.2–5.6, 9.3 |
 | `lib/checker/service.ts` | Límite de concurrencia (10) y caché de 1 hora | 5.7–5.9 |
@@ -92,6 +97,141 @@ Para publicarlo más adelante basta con `npm run build && npm start` en cualquie
 - **Reintento TLS.** Ante `ECONNRESET`, el Verificador reintenta hasta 3 veces dentro del límite de 10 s. Algunos servidores cortan conexiones de vez en cuando; badssl.com lo hacía en 1 de cada 5 intentos.
 - **Pruebas e2e.** Usan `next build && next start` en el puerto 3100, para no chocar con un `npm run dev` abierto.
 
+## Límites, resumen de resultados y vista previa de importación (Req 4.5–4.6, 4.8, 4.12–4.16, 9.2, 16.9–16.15)
+
+### Dónde viven los límites (Req 4.15)
+
+Un solo archivo, `src/lib/config/limits.ts`, sin dependencias de Next.js ni del navegador, para que lo importen la API, la interfaz y el comando de terminal:
+
+```ts
+/** Máximo de dominios que se pueden guardar en Mi lista (Requirement 4.8 y 4.15). */
+export const LIST_DOMAIN_LIMIT = 50;
+/** Máximo de dominios que la API acepta en una petición (Requirement 9.2 y 4.15). */
+export const REQUEST_DOMAIN_LIMIT = 50;
+```
+
+- Son constantes en el código, no variables de entorno, porque la regla 1 de `tech.md` prohíbe configuración obligatoria para arrancar. Si al publicar se quieren cambiar por servidor, se pueden leer desde una variable de entorno en este mismo archivo, sin tocar el resto.
+- Se elimina `MAX_DOMAINS` de `lib/domains/parse.ts`.
+  - Usan `LIST_DOMAIN_LIMIT`: `GardenProvider` y `planAdd` (para decidir qué cabe), `DomainsView` (para desactivar el campo y los botones, y para el texto "Llevas N de 50") y `local-store` (para leer Mi lista).
+  - Usan `REQUEST_DOMAIN_LIMIT`: `handle-request` (y, a través de él, el comando de terminal) y `api-client` (para armar las tandas).
+- `MAX_BODY_BYTES` deja de ser un número fijo y pasa a ser `REQUEST_DOMAIN_LIMIT × 300 + 1 000` bytes. Un dominio con puerto mide como mucho 259 caracteres. Con 50 da 16 000 bytes, menos que los 20 KB de hoy. Se mantiene en 20 000 como mínimo, para que hoy no cambie nada. Así, si se sube el Límite por petición, la API no rechaza con 413 una petición que sí es válida.
+- **Datos guardados por encima del límite.** Si algún día se baja `LIST_DOMAIN_LIMIT` y Mi lista guardada tiene más dominios, `local-store` (`parseStoredDomains`) ya no la recorta en silencio.
+  - Conserva todos los dominios, la lista se considera llena (`isListFull`, Req 4.8) y el usuario decide cuáles quitar.
+  - Quita las entradas repetidas que pudieran venir de datos editados a mano, para que ningún dominio aparezca dos veces en el jardín.
+  - Con el límite en 50 no hay diferencia visible, porque la interfaz nunca guarda más de 50 ni repetidos.
+
+### Revisión en tandas (Req 4.16)
+
+Si `LIST_DOMAIN_LIMIT` llegara a ser mayor que `REQUEST_DOMAIN_LIMIT`, `requestCheck(domains)` en `lib/client/api-client.ts` divide la lista en tandas de `REQUEST_DOMAIN_LIMIT` dominios y las envía **una tras otra**.
+
+- **Una tras otra, no en paralelo:** el servidor ya limita a 10 conexiones simultáneas, así que mandarlas a la vez no acelera la revisión y sí pone más carga.
+- **Resultados:** `GardenProvider` recibe una sola lista, en el mismo orden, y actualiza "Última revisión" una sola vez, cuando terminan todas las tandas. Para el usuario es una sola revisión.
+- **Mientras dura:** los dominios de las tandas pendientes siguen en "Revisando…". Cada tanda que termina actualiza sus tarjetas, para no esperar a la última.
+- **Si una tanda falla:** se conservan los resultados de las que funcionaron, los dominios de esa tanda quedan con su resultado anterior (o en "Revisando…" si no tenían) y se muestra el mensaje de error de siempre en la barra superior.
+- Con los dos límites en 50 hay una sola tanda y el comportamiento es el de hoy.
+
+### Cálculo de qué se agrega: `planAdd` (Req 4.2, 4.5, 4.6, 4.12–4.14, 16.9, 16.12)
+
+`lib/domains/plan-add.ts` exporta una función pura, sin React ni almacenamiento, que usan el campo de texto y la importación:
+
+```ts
+interface AddPlan {
+  toAdd: string[];       // claves normalizadas, en el orden en que aparecen, ya recortadas al espacio libre
+  duplicates: string[];  // ya estaban en Mi lista o aparecen más de una vez en la entrada (Dominio repetido)
+  invalid: string[];     // texto original que no es un dominio válido
+  overLimit: string[];   // válidos y no repetidos que no caben (Req 4.14)
+  empty: boolean;        // la entrada no tenía ningún texto (archivo vacío o solo espacios)
+}
+planAdd(text: string, current: readonly string[], limit: number): AddPlan
+```
+
+- Separa el texto con `splitDomainInput`, normaliza cada parte con `parseTarget` y `targetKey`, y la clasifica en este orden: inválido, repetido, sin espacio o agregado.
+- Un dominio que se repite dentro del mismo texto o archivo cuenta como repetido desde su segunda aparición. Así nunca se agrega dos veces (glosario: Dominio repetido).
+- `GardenProvider.addFromText` pasa a llamar a `planAdd`. Guarda `toAdd` en Mi lista, revisa esos dominios de inmediato (Req 4.1) y devuelve el `AddPlan`, que la interfaz usa para el resumen.
+- Reemplaza la lógica que hoy está repetida dentro de `addFromText`, sin cambiar sus resultados.
+
+### Resumen de resultados (Req 4.5, 4.6, 4.12–4.14)
+
+`components/AddSummary.tsx` recibe el `AddPlan` (o el resultado de confirmar una importación) y se muestra debajo del campo "Agregar dominio", en el mismo lugar que hoy ocupan los mensajes.
+
+- **Primera línea:** el resultado en números, por ejemplo "Se agregaron 12 dominios. Se omitieron 3."
+- **Después, un bloque por cada motivo con al menos un dominio:**
+  - "Repetidos (2)"
+  - "No válidos (1)"
+  - "Sin espacio en Mi lista (4)"
+
+  Cada bloque es un `<details>` cerrado por defecto, con la lista de dominios adentro. Así una importación grande no llena la pantalla con un párrafo.
+- **Tipo de aviso:**
+  - **Confirmación** (verde, `role="status"`) si no se omitió nada.
+  - **Advertencia** (ámbar, `role="status"`) si se omitieron repetidos o inválidos.
+  - **Error** (rojo, `role="alert"`) si `overLimit` no está vacío. Además, el error dice cuántos no se agregaron por el límite (Req 4.14).
+
+  Que no dependa solo del color: cada tipo lleva su ícono (`CheckCircle2`, `AlertTriangle`, `XCircle`) y su texto.
+- **Llegar justo al límite sin omitir nada (Req 4.13):** se muestra la confirmación y, además, el aviso informativo de "Mi lista está llena" (Req 4.8), no un error.
+- **Idioma:** el resumen guarda los datos (las listas), no el texto armado. Por eso cambia de idioma al momento, igual que los mensajes de hoy.
+- **Cuándo desaparece:** al agregar otra vez, al confirmar o cancelar una importación, o al salir de "Mis dominios".
+
+### Mi lista llena (Req 4.8, 4.13)
+
+- **Cuándo se considera llena:** cuando `myDomains.length >= LIST_DOMAIN_LIMIT`.
+- **Qué se desactiva:** el campo "Agregar dominio", el botón "Agregar" y el botón "Importar archivo .txt". Se usa `disabled` en el textarea y en el `<input type="file">`, y estilo de desactivado en la etiqueta que hace de botón. Los tres siguen visibles.
+- **Aviso:** al lado aparece un aviso informativo (gris o azul, `role="status"`, ícono `Info`), por ejemplo: "Mi lista está llena (50 de 50). Para agregar o importar dominios, quita alguno de la lista." Ese texto reemplaza al aviso rojo actual (`domains.full`).
+- **Accesibilidad:** el campo y el botón de importar apuntan al aviso con `aria-describedby`, para que el lector de pantalla diga por qué están desactivados.
+
+### Vista previa de importación (Req 16.9–16.15)
+
+```mermaid
+stateDiagram-v2
+  [*] --> SinArchivo
+  SinArchivo --> Error: no es .txt o pasa de 100 KB (16.2, 16.15)
+  SinArchivo --> VistaPrevia: .txt válido → planAdd(texto, Mi lista, límite)
+  VistaPrevia --> SinArchivo: Cancelar o Esc (16.11) — Mi lista sin cambios
+  VistaPrevia --> Importando: "Importar n dominio(s)" (solo si toAdd > 0, 16.12)
+  Importando --> Resumen: planAdd otra vez con Mi lista actual → se guarda → revisión (16.13)
+  Resumen --> SinArchivo
+  Error --> SinArchivo
+```
+
+- **Estado:** `DomainsView` guarda `preview: { fileName: string; text: string; plan: AddPlan } | null`. Se guarda el texto del archivo para poder volver a calcular al confirmar.
+- **Al elegir un archivo:**
+  - Primero se validan la extensión y el tamaño, como hoy. Si fallan, se muestra el error y no se abre la vista previa.
+  - Si pasan, se lee el texto y se calcula `planAdd` contra Mi lista actual, sin guardar nada.
+  - Después se limpia el `<input type="file">`, para que elegir el mismo archivo otra vez vuelva a abrir la vista previa.
+- **Dónde se muestra:** `ImportPreview` es un panel dentro de la sección "Importar", con `role="region"` y el nombre accesible "Vista previa de <archivo>". Al abrirse recibe el foco (`tabIndex=-1`).
+- **Qué muestra:**
+  - El nombre del archivo.
+  - "Se agregarán n dominios".
+  - Las cantidades de repetidos, no válidos y sin espacio.
+  - Un `<details>` por grupo, con los mismos bloques que el resumen. Los dos usan el mismo componente interno `DomainGroups`.
+- **Botones:**
+  - "Importar n dominio(s)", en singular si n es 1, traducido, con `t.domains.importConfirm(n)`.
+  - "Cancelar".
+  - Si `toAdd` está vacío, no hay botón de importar (Req 16.12). En su lugar, un texto explica el motivo con las cantidades, o "El archivo está vacío" si `empty` es verdadero.
+- **Teclado:** la tecla Esc dentro del panel equivale a "Cancelar". Al cerrar, el foco vuelve al botón "Importar archivo .txt".
+- **Confirmar (Req 16.13):**
+  - Una referencia (`useRef`) marca que la importación está en curso y el botón se desactiva, así un doble clic no la repite.
+  - Se vuelve a llamar a `addFromText(preview.text)`, que calcula `planAdd` contra Mi lista **actual** (por si cambió en otra pestaña), guarda, revisa de inmediato y devuelve el plan final.
+  - Se cierra la vista previa y se muestra `AddSummary` con ese plan final.
+- **Cancelar (Req 16.11):** solo pone `preview` en `null`. Nunca se llamó a `domainsStore.set`, así que Mi lista queda igual que antes.
+- **Con Mi lista llena (Req 4.8):** el botón de importar está desactivado y no se puede abrir la vista previa.
+- **Mientras se ve la Lista de ejemplo (Mi lista vacía):** el cálculo se hace contra Mi lista, que está vacía, no contra la Lista de ejemplo.
+
+### Textos nuevos (es y en)
+
+Se agregan en `lib/i18n/es.ts` y `en.ts`, con el mismo tipo. Una prueba ya verifica que los dos idiomas tengan las mismas claves.
+
+- **Resumen:** `domains.summaryAdded(n)`, `domains.summaryOmitted(n)`, `domains.groupDuplicates(n)`, `domains.groupInvalid(n)`, `domains.groupOverLimit(n)` y `domains.overLimitError(n, max)`.
+- **Lista llena:** `domains.fullInfo(count, max)`.
+- **Vista previa:** `domains.previewTitle(nombre)`, `domains.previewWillAdd(n)`, `domains.importConfirm(n)`, `domains.cancel`, `domains.previewNothing` y `domains.previewEmpty`.
+
+Los textos que quedan sin uso (`domains.invalid`, `domains.duplicate`, `domains.overLimit`, `domains.full` y `domains.added`) se eliminan.
+
+### Qué no cambia
+
+- El campo de texto sigue funcionando igual: Enter agrega y Shift+Enter hace un salto de línea.
+- "Exportar lista (.txt)", los reportes, la API con 50 dominios, el comando de terminal, la revisión automática y las demás vistas no cambian.
+- Solo cambian los mensajes de resultado, el aviso de lista llena, el botón de importar con la lista llena y la vista previa.
+
 ## Dependencias
 
 Todas son del stack de `tech.md` salvo una. TLS, DNS, X.509 y bloqueo de IP usan módulos nativos de Node.
@@ -104,3 +244,25 @@ Todas son del stack de `tech.md` salvo una. TLS, DNS, X.509 y bloqueo de IP usan
 - `tests/integration` (Vitest, requiere internet): expired, self-signed y wrong.host de badssl.com, más github.com.
 - `tests/unit/cli.test.ts` (Vitest): tabla, Lista de ejemplo, `--json`, códigos de salida por estado, bloqueo de IP y validación compartidos con la API.
 - `tests/e2e` (Playwright, API simulada): colapsar, expandir y recordar el menú, tooltip, teclado, panel móvil sin scroll horizontal, cambio de vista sin nueva consulta, agregar, duplicados, inválidos, quitar, persistencia y límite de 50.
+- **Límites (Req 4.15):** pruebas unitarias que cambian cada límite con `vi.mock('@/lib/config/limits')` y comprueban que cambia el comportamiento sin tocar otro código.
+  - Con `LIST_DOMAIN_LIMIT` en 3, `planAdd` deja de agregar en el cuarto dominio.
+  - Con `REQUEST_DOMAIN_LIMIT` en 2, `handleCheckRequest` rechaza 3 dominios, el comando de terminal termina con 2 y `requestCheck` manda 5 dominios en 3 tandas.
+- **`planAdd` (Vitest):**
+  - Repetidos dentro de la entrada y contra Mi lista.
+  - Inválidos.
+  - Justo en el límite y uno por encima.
+  - Archivo vacío.
+  - El orden de los agregados.
+- **Tandas (Vitest, `fetch` simulado):**
+  - Los resultados llegan en orden.
+  - Una tanda que falla no borra las demás.
+- **Vista previa y resumen (Playwright):**
+  - Confirmar.
+  - Cancelar y Esc (Mi lista igual).
+  - Archivo sin dominios válidos (sin botón de importar).
+  - Archivo vacío.
+  - Archivo que supera el límite (vista previa con "sin espacio", y después error con la cantidad).
+  - Doble clic en "Importar".
+  - Lista llena (campo y botón desactivados, con el aviso informativo).
+  - Resumen con listas desplegables.
+  - Cambio de idioma con el resumen abierto.

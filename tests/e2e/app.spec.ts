@@ -123,11 +123,15 @@ test.describe('Requirement 4: gestión de dominios', () => {
 
     await input.fill('ejemplo.com');
     await input.press('Enter');
-    await expect(page.getByText('Ya está en Mi lista: ejemplo.com')).toBeVisible();
+    // Req 4.6 y 4.12: el repetido se indica en el resumen.
+    const summary = page.getByTestId('add-summary');
+    await expect(summary).toContainText('No se agregó ningún dominio. Se omitió 1.');
+    await expect(summary.getByText('Repetidos (1)')).toBeVisible();
 
     await input.fill('no es valido');
     await input.press('Enter');
-    await expect(page.getByText(/No es un dominio válido/)).toBeVisible();
+    // Req 4.5 y 4.12: los inválidos también.
+    await expect(summary.getByText('No válidos (3)')).toBeVisible();
     await expect(list.getByRole('listitem')).toHaveCount(2);
 
     await page.reload();
@@ -148,6 +152,6 @@ test.describe('Requirement 4: gestión de dominios', () => {
     });
     await page.goto('/dominios');
     await expect(page.getByLabel('Agregar dominio')).toBeDisabled();
-    await expect(page.getByText(/Llegaste al máximo de 50 dominios/)).toBeVisible();
+    await expect(page.getByText(/Mi lista está llena \(50 de 50\)/)).toBeVisible();
   });
 });

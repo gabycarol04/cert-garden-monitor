@@ -147,11 +147,24 @@ export const en: Dictionary = {
       `You can paste several, separated by commas, spaces or line breaks. You have ${count} of ${max}.`,
     add: 'Add',
     empty: 'Type at least one domain.',
-    invalid: (list: string) => `Not a valid domain: ${list}`,
-    duplicate: (list: string) => `Already in My list: ${list}`,
-    overLimit: (max: number, list: string) => `The limit of ${max} domains was reached. Not added: ${list}`,
-    full: (max: number) => `You reached the limit of ${max} domains. Remove one to add another.`,
-    added: (list: string) => `Added: ${list}`,
+    summaryAdded: (n: number) =>
+      n === 0 ? 'No domains were added.' : n === 1 ? '1 domain was added.' : `${n} domains were added.`,
+    summaryOmitted: (n: number) => (n === 1 ? '1 was skipped.' : `${n} were skipped.`),
+    groupDuplicates: (n: number) => `Duplicates (${n})`,
+    groupInvalid: (n: number) => `Not valid (${n})`,
+    groupOverLimit: (n: number) => `No room in My list (${n})`,
+    overLimitError: (n: number, max: number) =>
+      n === 1
+        ? `1 domain was not added because My list reached the limit of ${max}.`
+        : `${n} domains were not added because My list reached the limit of ${max}.`,
+    fullInfo: (count: number, max: number) =>
+      `My list is full (${count} of ${max}). To add or import domains, remove one from the list.`,
+    previewTitle: (name: string) => `Preview of ${name}`,
+    previewWillAdd: (n: number) => (n === 1 ? '1 domain will be added.' : `${n} domains will be added.`),
+    importConfirm: (n: number) => (n === 1 ? 'Import 1 domain' : `Import ${n} domains`),
+    cancel: 'Cancel',
+    previewNothing: 'This file has no domains to add.',
+    previewEmpty: 'The file is empty.',
     myList: 'My list',
     noDomains: 'You have not added any domains yet.',
     remove: 'Remove',

@@ -3,19 +3,15 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import { ApiError, requestCheck } from '@/lib/client/api-client';
-import { EXAMPLE_DOMAINS, MAX_DOMAINS, parseTarget, splitDomainInput, targetKey } from '@/lib/domains/parse';
+import { EXAMPLE_DOMAINS } from '@/lib/domains/parse';
+import { planAdd, type AddPlan } from '@/lib/domains/plan-add';
 import { domainsStore } from '@/lib/storage/local-store';
 import type { CertResult } from '@/types/cert';
 
 /** Revisión automática cada 6 horas (Requirement 8.2). */
 export const REFRESH_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
-export interface AddReport {
-  added: string[];
-  invalid: string[];
-  duplicates: string[];
-  overLimit: string[];
-}
+export type { AddPlan };
 
 interface GardenState {
   /** Mi lista, tal como está guardada. */
@@ -29,7 +25,7 @@ interface GardenState {
   lastCheckedAt: Date | null;
   /** Fallo de la última consulta: null si salió bien; status null si no hubo respuesta. */
   apiError: { status: number | null } | null;
-  addFromText: (text: string) => AddReport;
+  addFromText: (text: string) => AddPlan;
   remove: (domain: string) => void;
   checkNow: () => void;
 }
@@ -52,24 +48,30 @@ export function GardenProvider({ children }: { children: ReactNode }) {
 
   const runCheck = useCallback(async (list: readonly string[]) => {
     if (list.length === 0) return;
-    setPending((prev) => new Set([...prev, ...list]));
-    try {
-      const fresh = await requestCheck([...list]);
-      setResults((prev) => {
-        const next = { ...prev };
-        for (const r of fresh) next[r.domain] = r;
+    const done = (domains: readonly string[]) =>
+      setPending((prev) => {
+        const next = new Set(prev);
+        domains.forEach((d) => next.delete(d));
         return next;
       });
-      setLastCheckedAt(new Date());
-      setApiError(null);
+    setPending((prev) => new Set([...prev, ...list]));
+    try {
+      // Requirement 4.16: si hay más dominios que el Límite por petición llegan en tandas;
+      // cada tanda actualiza sus tarjetas, y "Última revisión" cambia una sola vez al final.
+      const { results: fresh, error } = await requestCheck(list, (batch) => {
+        setResults((prev) => {
+          const next = { ...prev };
+          for (const r of batch) next[r.domain] = r;
+          return next;
+        });
+        done(batch.map((r) => r.domain));
+      });
+      if (fresh.length > 0) setLastCheckedAt(new Date());
+      setApiError(error ? { status: error.status } : null);
     } catch (err) {
       setApiError({ status: err instanceof ApiError ? err.status : null });
     } finally {
-      setPending((prev) => {
-        const next = new Set(prev);
-        list.forEach((d) => next.delete(d));
-        return next;
-      });
+      done(list);
     }
   }, []);
 
@@ -84,26 +86,16 @@ export function GardenProvider({ children }: { children: ReactNode }) {
     };
   }, [runCheck]);
 
+  /** Calcula contra Mi lista actual, guarda lo que cabe y lo revisa de inmediato (Requirement 4.1 y 16.13). */
   const addFromText = useCallback(
-    (text: string): AddReport => {
+    (text: string): AddPlan => {
       const current = domainsStore.get();
-      const report: AddReport = { added: [], invalid: [], duplicates: [], overLimit: [] };
-      for (const token of splitDomainInput(text)) {
-        const target = parseTarget(token);
-        if (!target) {
-          report.invalid.push(token);
-          continue;
-        }
-        const key = targetKey(target);
-        if (current.includes(key) || report.added.includes(key)) report.duplicates.push(key);
-        else if (current.length + report.added.length >= MAX_DOMAINS) report.overLimit.push(key);
-        else report.added.push(key);
+      const plan = planAdd(text, current);
+      if (plan.toAdd.length > 0) {
+        domainsStore.set([...current, ...plan.toAdd]);
+        void runCheck(plan.toAdd);
       }
-      if (report.added.length > 0) {
-        domainsStore.set([...current, ...report.added]);
-        void runCheck(report.added); // Requirement 4.1: revisar de inmediato
-      }
-      return report;
+      return plan;
     },
     [runCheck],
   );
