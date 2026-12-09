@@ -167,6 +167,28 @@ El comando usa exactamente el mismo camino que la API. Sin dominios, revisa la L
 - **1** si algún dominio está Seca, Podrida o Error;
 - **2** si se usó mal, por ejemplo con un dominio inválido.
 
+## Capturas del README
+
+```mermaid
+flowchart LR
+  S["npm run screenshots<br/>(scripts/screenshots.ts)"] -->|si no responde| B["next build + next start :3100"]
+  S --> F["examples/dominios-prueba.txt → planAdd"]
+  F --> P["Playwright (Chromium)<br/>localStorage: Mi lista, idioma, modo"]
+  B --> P
+  P -->|espera fin de revisiones| I["docs/img/*.png (≤ 400 KB)"]
+```
+
+`scripts/screenshots.ts` genera las imágenes del README. Es una herramienta de desarrollo: no forma parte de la app.
+
+1. Si ya hay un servidor en el puerto 3100, lo usa. Si no, compila la app y la arranca en modo producción.
+2. Lee `examples/dominios-prueba.txt` con la misma función que la importación (`planAdd`).
+3. Abre Chromium con Playwright y guarda en `localStorage` Mi lista, el idioma español y el modo de cada captura.
+4. Espera a que termine la revisión real de los dominios.
+5. Guarda las seis capturas en `docs/img/`, y termina con error si alguna pesa más de 400 KB.
+6. Si arrancó el servidor, lo detiene al terminar.
+
+Con `npm run screenshots -- guia movil` se regeneran solo esas capturas.
+
 ## Datos que viajan entre la interfaz y la API
 
 **Petición** (`POST /api/check`):
@@ -208,4 +230,4 @@ Los resultados de las revisiones no se guardan: viven en memoria mientras la pes
 
 ---
 
-Última actualización: 2026-12-08 — límites en `lib/config/limits.ts`, revisión en tandas, `planAdd`, `AddSummary`, `ImportPreview` y `DomainGroups`
+Última actualización: 2026-12-09 — comando `npm run screenshots` (`scripts/screenshots.ts`) para las capturas del README

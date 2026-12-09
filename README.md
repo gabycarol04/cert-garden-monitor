@@ -1,53 +1,186 @@
-# cert-garden-monitor
-🌱 TLS certificate monitor that turns your domains into a garden: plants bloom when certs are healthy and wilt as they near expiry.
+# 🌱 Cert Garden Monitor
 
-Cert Garden Monitor vigila los certificados HTTPS de una lista de dominios y muestra cada uno como una planta.
+**TLS certificate monitor that turns your domains into a garden: plants bloom when certs are healthy and wilt as they near expiry.**
+
+Cert Garden Monitor vigila los certificados HTTPS de una lista de dominios y muestra cada uno como una planta. De un vistazo sabes qué certificados están sanos, cuáles necesitan atención y cuáles ya causaron un problema.
+
+![Licencia MIT](https://img.shields.io/badge/licencia-MIT-green)
+![Node.js 24](https://img.shields.io/badge/Node.js-24_LTS-339933?logo=node.js&logoColor=white)
+![Next.js](https://img.shields.io/badge/Next.js-App_Router-000000?logo=next.js)
+![Spec-driven development](https://img.shields.io/badge/built_with-spec--driven_development-7F77DD)
+
+![Vista del jardín](docs/img/jardin.png)
+
+## ¿Por qué?
+
+Un certificado vencido tumba un sitio: el navegador muestra una advertencia de seguridad y los usuarios no pueden entrar. Es una de las causas de caídas más comunes y más evitables.
+
+Y el problema va a crecer: la vida máxima de los certificados públicos bajó a 200 días en 2026, bajará a 100 en 2027 y a 47 en 2029. Renovar más seguido significa más oportunidades de que algo falle. Cert Garden Monitor hace visible ese riesgo de una forma que cualquiera entiende.
+
+## Funcionalidades
+
+- 🌸 **Jardín visual:** cada dominio es una planta cuyo estado refleja los días que le quedan al certificado.
+- 📋 **Vista de lista** ordenable, con emisor, fechas y estado.
+- ➕ **Gestión de dominios** desde la interfaz: agregar, pegar varios, importar y exportar.
+- 📄 **Reportes** en CSV y PDF.
+- 🌗 **Modo claro y oscuro**, y 🌎 **español e inglés**.
+- ♿ **Accesible:** navegable con teclado y estados reconocibles sin depender del color.
+- 💻 **Comando de terminal** para revisar dominios y automatizar revisiones (CI, cron).
+- 🔒 **Segura por diseño:** solo lee el certificado público durante el handshake TLS y bloquea direcciones privadas para evitar SSRF.
+
+## Estados de las plantas
 
 | Planta | Estado | Qué significa |
 |---|---|---|
-| 🌸 Verde y florecida | Sana | Faltan más de 30 días para que venza el certificado. |
-| 🍂 Inclinada y ámbar | Marchita | Vence en 8 a 30 días. |
-| 🥀 Seca y gris | Seca | Vence en 7 días o menos. |
-| ☠️ Oscura, con hongos y borde rojo | Podrida | El certificado ya venció. |
-| ⚠️ Maceta vacía | Error | No se pudo leer el certificado (el motivo aparece debajo). |
+| 🌸 Verde y florecida | **Sana** | Faltan más de 30 días para que venza el certificado. |
+| 🍂 Inclinada y ámbar | **Marchita** | Vence en 8 a 30 días. |
+| 🥀 Seca y gris | **Seca** | Vence en 7 días o menos. |
+| ☠️ Oscura, con hongos y borde rojo | **Podrida** | El certificado ya venció. |
+| ⚠️ Maceta vacía | **Error** | No se pudo leer el certificado (el motivo aparece debajo). |
 
-La especificación está en `.kiro/specs/cert-garden-monitor/`.
+La app también incluye una **Guía** con todos los estados y un jardín de muestra.
 
-## Cómo arrancarla
+## Capturas
 
-Se usa desde WSL (Ubuntu 24.04) con Node.js 24.
+| | |
+|---|---|
+| ![Jardín en modo oscuro](docs/img/jardin-oscuro.png) | ![Vista Lista](docs/img/lista.png) |
+| **Modo oscuro.** El mismo jardín, con colores pensados para leerse bien de noche. | **Lista.** Tabla ordenable por dominio, emisor, vencimiento, días restantes o estado, con reportes CSV y PDF. |
+| ![Vista Mis dominios](docs/img/mis-dominios.png) | ![Vista Guía](docs/img/guia.png) |
+| **Mis dominios.** Agregar, pegar o importar dominios con vista previa, y exportar la lista o un reporte. | **Guía.** Qué significa cada estado y un jardín de muestra con una planta de cada tipo. |
+
+<p align="center">
+  <img src="docs/img/movil.png" alt="Jardín en el celular" width="300"><br>
+  <b>Móvil.</b> El jardín en una pantalla de 390 px, con el menú cerrado.
+</p>
+
+Las capturas se generan con [`npm run screenshots`](#regenerar-las-capturas) a partir de los dominios de [`examples/dominios-prueba.txt`](examples/dominios-prueba.txt).
+
+## Inicio rápido
+
+### Requisitos
+
+- [Node.js 24 LTS](https://nodejs.org/)
+- [Git](https://git-scm.com/)
+- macOS, Linux o Windows con [WSL](https://learn.microsoft.com/windows/wsl/install)
+
+### Instalación
 
 ```bash
-cd "/mnt/c/Users/Administrator/Documents/07-Proyectos de Software/cert-garden-monitor"
-npm install      # solo la primera vez
+git clone https://github.com/gabycarol04/cert-garden-monitor.git
+cd cert-garden-monitor
+npm install
 npm run dev
 ```
 
-Abre **http://localhost:3000** en el navegador.
+Abre **http://localhost:3000** en tu navegador.
 
-Si el puerto 3000 está ocupado, usa otro con `PORT=3001 npm run dev` y abre http://localhost:3001.
+Si el puerto 3000 está ocupado, usa otro:
+
+```bash
+PORT=3001 npm run dev
+```
+
+> **En Windows con WSL:** clona el proyecto dentro del sistema de archivos de Linux (por ejemplo en `~/proyectos`), no en `/mnt/c/...`. Las herramientas de Node.js son mucho más rápidas ahí.
+
+### Probar con dominios de ejemplo
+
+En [`examples/dominios-prueba.txt`](examples/dominios-prueba.txt) hay 50 dominios que cubren los estados Sana, Podrida y Error, incluidos casos de seguridad como direcciones privadas bloqueadas. Impórtalo desde **Mis dominios → Importar**.
 
 ## Revisar dominios desde la terminal
 
 ```bash
 npm run check                               # revisa la lista de ejemplo
-npm run check -- github.com ejemplo.com     # revisa los dominios que indiques
+npm run check -- github.com example.com     # revisa los dominios que indiques
 npm run check -- --json github.com          # resultado en formato JSON
 ```
 
-El comando termina con código `0` si todo está sano o marchito, `1` si algún dominio está seco, podrido o con error, y `2` si el uso es incorrecto (por ejemplo, un dominio inválido).
+| Código de salida | Significado |
+|---|---|
+| `0` | Todos los dominios están sanos o marchitos. |
+| `1` | Algún dominio está seco, podrido o con error. |
+| `2` | Uso incorrecto (por ejemplo, un dominio inválido). |
 
-## Cómo probarla
+Gracias a los códigos de salida, el comando sirve para automatizar revisiones en un pipeline de CI o en una tarea programada.
+
+## Cómo funciona
+
+```mermaid
+flowchart LR
+    UI[Interfaz web<br/>Next.js + React] -->|lista de dominios| API[API /api/check]
+    API --> Cache[(Caché<br/>1 hora)]
+    API --> Checker[Verificador TLS]
+    Checker -->|DNS + bloqueo de IPs privadas| Net((Sitios en internet))
+    Checker --> Health[Clasificación<br/>Sana … Podrida]
+    Health --> UI
+```
+
+1. La interfaz guarda tu lista de dominios en el navegador y le pide a la API que los revise.
+2. La API valida los dominios y devuelve los resultados recientes desde la caché.
+3. El verificador resuelve el DNS, **rechaza direcciones privadas** (protección contra SSRF), completa el handshake TLS y lee el certificado, sin enviar peticiones HTTP.
+4. La clasificación calcula los días restantes en UTC y asigna el estado.
+
+Más detalle en [`docs/arquitectura.md`](docs/arquitectura.md).
+
+## Cómo se construyó
+
+Este proyecto es un experimento de **spec-driven development** con [Kiro](https://kiro.dev): el código lo escribe un agente de IA a partir de una especificación, y la revisión humana se hace sobre el comportamiento, no sobre el código.
+
+| Pieza | Dónde | Para qué |
+|---|---|---|
+| Requisitos en formato EARS | [`.kiro/specs/cert-garden-monitor/requirements.md`](.kiro/specs/cert-garden-monitor/requirements.md) | Qué debe hacer la app, con criterios comprobables |
+| Diseño técnico | [`.kiro/specs/cert-garden-monitor/design.md`](.kiro/specs/cert-garden-monitor/design.md) | Cómo se construye |
+| Tareas | [`.kiro/specs/cert-garden-monitor/tasks.md`](.kiro/specs/cert-garden-monitor/tasks.md) | En qué orden, ligadas a cada requisito |
+| Steering | [`.kiro/steering/`](.kiro/steering/) | Reglas permanentes: stack, estructura, tono y documentación |
+| Skills de revisión | [`.kiro/skills/`](.kiro/skills/) | Revisiones automáticas en cada etapa |
+
+Cada iteración sigue este ciclo:
+
+```
+requirements-review → diseño → design-review → tareas → construcción → ui-ux-review → spec-sync
+```
+
+Cada prueba automática menciona el requisito que verifica, así que es posible rastrear cualquier comportamiento desde la spec hasta el código y su prueba.
+
+## Pruebas
 
 ```bash
-npm test           # pruebas de la lógica y de conexión real con badssl.com (necesita internet)
-npm run test:e2e   # pruebas en un navegador real: menú, vistas y gestión de dominios
-npm run lint       # revisión de estilo y tipos
+npm test           # lógica y conexión real con badssl.com (necesita internet)
+npm run test:e2e   # navegador real: menú, vistas y gestión de dominios
+npm run lint       # estilo y tipos
 ```
 
 La primera vez, antes de `npm run test:e2e`, instala el navegador de pruebas:
 
 ```bash
 npx playwright install chromium
-sudo npx playwright install-deps chromium   # librerías del sistema, pide tu contraseña
+npx playwright install-deps chromium   # en Linux puede pedir permisos de administrador
 ```
+
+### Regenerar las capturas
+
+```bash
+npm run screenshots
+```
+
+El comando:
+
+1. Compila y arranca la app en modo producción en `http://localhost:3100`, salvo que ya haya un servidor respondiendo en ese puerto.
+2. Carga en Mi lista los dominios de [`examples/dominios-prueba.txt`](examples/dominios-prueba.txt).
+3. Espera a que terminen las revisiones.
+4. Guarda las capturas en [`docs/img/`](docs/img/): 1440 × 900 en escritorio y 390 × 844 en móvil, en español.
+5. Si alguna pesa más de 400 KB, termina con error.
+
+Necesita internet, porque revisa los sitios reales, y el navegador de Playwright instalado. Para usar otro puerto: `PORT=3200 npm run screenshots`.
+
+## Stack
+
+Next.js (App Router) · TypeScript · Tailwind CSS · Node.js `tls` · Vitest · Playwright
+
+## Licencia
+
+[MIT](LICENSE) © Gaby
+
+---
+
+Hecho por **Gaby**, Site Reliability Engineer en Panamá 🇵🇦 · [GitHub](https://github.com/gabycarol04) · [LinkedIn](https://www.linkedin.com/in/gabycarol04/)
