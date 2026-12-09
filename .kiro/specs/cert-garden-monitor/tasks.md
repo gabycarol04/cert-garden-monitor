@@ -74,6 +74,12 @@
 - [x] 20. Reintento ante cortes de conexión del servidor (`ECONNRESET`)
   - _Requirements: 5.2, 10.2_
 
+- [x] 21. Tarjetas uniformes y contraste de Podrida en modo oscuro
+  - `cardCaption`, `loadingCaption`, `errorsShort` (es/en), `CardBody` compartido por `PlantCard` y `LoadingCard`, fondo `#9a6672` en modo oscuro.
+  - Pruebas: `tests/unit/ui-logic.test.ts` (Req 15.2, 15.8) y `tests/e2e/features.spec.ts` (Req 15.2, 15.3, 15.7, 15.8).
+  - `docs/arquitectura.md` creado (steering `docs.md`).
+  - _Requirements: 6.5, 6.7, 15.2, 15.3, 15.7, 15.8_
+
 - [ ] 12. Verificación final
   - [x] 12.1 `npm run lint` sin errores
   - [x] 12.2 `npm test` (89 pruebas, unitarias e integración)

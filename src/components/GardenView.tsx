@@ -3,13 +3,11 @@
 import { useMemo, useState } from 'react';
 import { statusRank } from '@/lib/health/classify';
 import { CertDetail } from './CertDetail';
-import { DomainName } from './DomainName';
 import { ExampleNotice } from './ExampleNotice';
 import { useGarden } from './GardenProvider';
 import { useI18n } from './I18nProvider';
 import { Legend } from './Legend';
-import { cardBase, PlantCard } from './PlantCard';
-import { PlantArt } from './plants/PlantArt';
+import { LoadingCard, PlantCard } from './PlantCard';
 
 export function GardenView() {
   const { t } = useI18n();
@@ -38,11 +36,7 @@ export function GardenView() {
           if (!r || pending.has(domain)) {
             return (
               <li key={domain} aria-busy="true" data-status="LOADING">
-                <div className={`${cardBase} border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900`}>
-                  <PlantArt status="LOADING" />
-                  <DomainName domain={domain} className="font-semibold" />
-                  <span className="text-sm text-stone-500">{t.garden.loading}</span>
-                </div>
+                <LoadingCard domain={domain} />
               </li>
             );
           }

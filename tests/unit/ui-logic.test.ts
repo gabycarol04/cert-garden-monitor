@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { daysLabel } from '@/lib/client/format';
+import { cardCaption, daysLabel, loadingCaption } from '@/lib/client/format';
+import type { CertResult, CheckErrorCode } from '@/types/cert';
 import { SAMPLE_GARDEN } from '@/lib/client/sample-garden';
 import { EXAMPLE_DOMAINS, parseTarget } from '@/lib/domains/parse';
 import { dictionaries } from '@/lib/i18n';
@@ -42,5 +43,54 @@ describe('Requirement 14: guía y lista de ejemplo', () => {
   it('Req 14.5: la lista de ejemplo incluye un dominio que da Error y todos son válidos', () => {
     expect(EXAMPLE_DOMAINS).toContain('no-existe.invalid');
     for (const d of EXAMPLE_DOMAINS) expect(parseTarget(d)).not.toBeNull();
+  });
+});
+
+describe('Requirement 15: texto de dos líneas en las tarjetas', () => {
+  const base = SAMPLE_GARDEN.find((p) => p.result.status === 'HEALTHY')!.result;
+  const make = (extra: Partial<CertResult>): CertResult => ({ ...base, ...extra });
+
+  it.each([
+    ['HEALTHY', 74],
+    ['WILTING', 21],
+    ['DRY', 1],
+  ] as const)('Req 15.2: %s muestra "Expira en" y los días', (status, days) => {
+    const r = make({ status, daysRemaining: days });
+    expect(cardCaption(r, es)).toEqual({ caption: 'Expira en', value: es.days(days) });
+    expect(cardCaption(r, en)).toEqual({ caption: 'Expires in', value: en.days(days) });
+  });
+
+  it('Req 15.2: Podrida muestra "Vencido hace" y los días', () => {
+    const r = make({ status: 'ROTTEN', daysRemaining: -13, expiredDays: 12 });
+    expect(cardCaption(r, es)).toEqual({ caption: 'Vencido hace', value: '12 días' });
+    expect(cardCaption(r, en)).toEqual({ caption: 'Expired', value: '12 days ago' });
+    const one = make({ status: 'ROTTEN', expiredDays: 1 });
+    expect(cardCaption(one, es).value).toBe('1 día');
+    expect(cardCaption(one, en).value).toBe('1 day ago');
+  });
+
+  it('Req 15.2: Podrida vencida hace menos de un día muestra "Vencido" y "hoy"', () => {
+    const r = make({ status: 'ROTTEN', daysRemaining: -1, expiredDays: 0 });
+    expect(cardCaption(r, es)).toEqual({ caption: 'Vencido', value: 'hoy' });
+    expect(cardCaption(r, en)).toEqual({ caption: 'Expired', value: 'today' });
+  });
+
+  it.each(Object.keys(es.errorsShort) as CheckErrorCode[])('Req 15.8: el error %s tiene motivo corto', (code) => {
+    const r = make({ status: 'ERROR', error: code });
+    for (const t of [es, en]) {
+      const { caption, value } = cardCaption(r, t);
+      expect(caption).toBe('Error');
+      expect(value).toBe(t.errorsShort[code]);
+      expect(value.split(' ').length).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it('Req 15.8: un error sin código muestra el texto genérico', () => {
+    expect(cardCaption(make({ status: 'ERROR', error: null }), es)).toEqual({ caption: 'Error', value: 'Error' });
+  });
+
+  it('Req 15.2: mientras revisa muestra "Revisando…" y una raya', () => {
+    expect(loadingCaption(es)).toEqual({ caption: 'Revisando…', value: '—' });
+    expect(loadingCaption(en)).toEqual({ caption: 'Checking…', value: '—' });
   });
 });

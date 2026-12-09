@@ -7,8 +7,8 @@ function fakeResult(domain: string) {
     domain,
     host: domain,
     port: 443,
-    status: domain.startsWith('vencido') ? 'ROTTEN' : 'HEALTHY',
-    daysRemaining: domain.startsWith('vencido') ? -4 : 60,
+    status: domain.startsWith('vencido') ? 'ROTTEN' : domain.startsWith('falla') ? 'ERROR' : 'HEALTHY',
+    daysRemaining: domain.startsWith('vencido') ? -4 : domain.startsWith('falla') ? null : 60,
     expiredDays: domain.startsWith('vencido') ? 3 : null,
     notAfter: '2030-01-01T00:00:00.000Z',
     notBefore: '2024-01-01T00:00:00.000Z',
@@ -16,8 +16,8 @@ function fakeResult(domain: string) {
     commonName: domain,
     san: [domain],
     issues: [],
-    error: null,
-    errorMessage: null,
+    error: domain.startsWith('falla') ? 'timeout' : null,
+    errorMessage: domain.startsWith('falla') ? 'Tiempo de espera agotado (timeout)' : null,
     checkedAt: '2025-06-01T00:00:00.000Z',
     cached: false,
   };
@@ -86,7 +86,7 @@ test.describe('Requirement 13: idioma', () => {
 
     await page.getByRole('group', { name: 'Idioma' }).getByRole('button', { name: 'English' }).click();
     await expect(page.getByRole('heading', { name: 'Garden', level: 1 })).toBeVisible();
-    await expect(page.getByRole('button', { name: /github\.com: Healthy, expires in 60 days/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /github\.com: Healthy, Expires in 60 days/ })).toBeVisible();
     await expect(nav(page).getByRole('link', { name: 'My domains' })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     expect(calls.length).toBe(before);
@@ -127,26 +127,76 @@ test.describe('Requirement 14: guía', () => {
 });
 
 test.describe('Requirement 15: diseño de plantas y contenido', () => {
-  test('Req 15.2 y 15.3: "Expira en" sobre los días y tarjeta Podrida clara en modo claro', async ({ page }) => {
-    await page.emulateMedia({ colorScheme: 'light' });
+  test('Req 15.2 y 15.8: texto de dos líneas por estado, sin íconos, y motivo completo en el detalle', async ({ page }) => {
     await mockApi(page);
-    await page.addInitScript(() => localStorage.setItem('cgm.domains', JSON.stringify(['sano.com', 'vencido.com'])));
+    await page.addInitScript(() =>
+      localStorage.setItem('cgm.domains', JSON.stringify(['sano.com', 'vencido.com', 'falla.com'])),
+    );
     await page.goto('/jardin');
 
-    const healthy = page.getByRole('button', { name: /^sano\.com: Sana, expira en 60 días/ });
-    await expect(healthy).toBeVisible();
-    await expect(healthy).toContainText('Expira en');
+    const healthy = page.getByRole('button', { name: /^sano\.com: Sana, Expira en 60 días/ });
+    await expect(healthy.getByTestId('card-text')).toContainText('Expira en');
+    await expect(healthy.getByTestId('card-text')).toContainText('60 días');
 
     const rotten = page.getByRole('button', { name: /^vencido\.com: Podrida, Vencido hace 3 días/ });
-    await expect(rotten).not.toContainText('Expira en');
-    const bg = await rotten.evaluate((el) => getComputedStyle(el).backgroundColor);
-    const [r, g, b] = bg.match(/\d+/g)!.map(Number);
-    expect((r + g + b) / 3).toBeGreaterThan(200); // fondo claro, no negro
+    const rottenLines = rotten.getByTestId('card-text').locator(':scope > span');
+    await expect(rottenLines.nth(1)).toHaveText('Vencido hace');
+    await expect(rottenLines.nth(2)).toHaveText('3 días');
+
+    const failed = page.getByRole('button', { name: /^falla\.com: Error, Error Timeout/ });
+    const failedLines = failed.getByTestId('card-text').locator(':scope > span');
+    await expect(failedLines.nth(1)).toHaveText('Error');
+    await expect(failedLines.nth(2)).toHaveText('Timeout');
+
+    // Req 15.7: la zona de texto no tiene íconos.
+    await expect(page.getByTestId('card-text').locator('svg')).toHaveCount(0);
+
+    await failed.click();
+    await expect(page.getByRole('region', { name: 'falla.com' })).toContainText('Tiempo de espera agotado (timeout)');
+  });
+
+  test('Req 15.7: todas las tarjetas tienen la misma altura', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('/guia');
+    const cards = page.getByRole('list', { name: 'Jardín de muestra' }).locator('li > *');
+    await expect(cards).toHaveCount(7);
+    const heights = await cards.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+    expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
+  });
+
+  test('Req 15.3: Podrida tiene fondo claro en modo claro y contraste suficiente en modo oscuro', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await mockApi(page);
+    await page.addInitScript(() => localStorage.setItem('cgm.domains', JSON.stringify(['vencido.com'])));
+    await page.goto('/jardin');
+    const rotten = page.getByRole('button', { name: /^vencido\.com: Podrida/ });
+    await expect(rotten).toBeVisible();
+
+    // Convierte cualquier color CSS (rgb, oklch…) a luminancia relativa WCAG usando un canvas.
+    const luminance = (selector: 'bg' | 'text') =>
+      rotten.evaluate((el, which) => {
+        const target = which === 'bg' ? el : el.querySelector('[data-testid="card-text"] > span:last-child')!;
+        const css = getComputedStyle(target)[which === 'bg' ? 'backgroundColor' : 'color'];
+        const ctx = document.createElement('canvas').getContext('2d')!;
+        ctx.fillStyle = css;
+        ctx.fillRect(0, 0, 1, 1);
+        const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+        const lin = (c: number) => ((c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+        return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+      }, selector);
+    const contrast = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    const STEM = 0.0221; // luminancia del tallo #3b1f3a
+    const STONE_950 = 0.006; // luminancia aproximada del fondo oscuro anterior
+
+    expect(await luminance('bg')).toBeGreaterThan(0.8); // modo claro: fondo claro, no negro
 
     await page.getByRole('button', { name: 'Cambiar a modo oscuro' }).click();
-    const darkBg = await rotten.evaluate((el) => getComputedStyle(el).backgroundColor);
-    const [dr, dg, db] = darkBg.match(/[\d.]+/g)!.map(Number);
-    expect((dr + dg + db) / 3).toBeLessThan(60);
+    await expect(page.locator('html')).toHaveClass(/dark/);
+    const darkBg = await luminance('bg');
+    expect(darkBg).toBeGreaterThan(STONE_950);
+    expect(darkBg).toBeLessThan(0.4); // sigue siendo un fondo de modo oscuro
+    expect(contrast(darkBg, STEM)).toBeGreaterThanOrEqual(3);
+    expect(contrast(darkBg, await luminance('text'))).toBeGreaterThanOrEqual(4.5);
   });
 
   test('Req 15.5: el contenido usa todo el ancho junto al menú', async ({ page }) => {

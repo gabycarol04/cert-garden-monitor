@@ -64,6 +64,18 @@ export const es = {
     internal_error: 'Error inesperado al revisar el dominio',
   } satisfies Record<CheckErrorCode, string>,
 
+  /** Motivo corto para la tarjeta del jardín (Requirement 15.8). */
+  errorsShort: {
+    timeout: 'Timeout',
+    dns_error: 'DNS',
+    connection_refused: 'Rechazada',
+    connection_error: 'Sin conexión',
+    tls_error: 'TLS',
+    address_not_allowed: 'IP no permitida',
+    no_certificate: 'Sin certificado',
+    internal_error: 'Interno',
+  } satisfies Record<CheckErrorCode, string>,
+
   issues: {
     expired: 'Vencido',
     not_yet_valid: 'Todavía no es válido',
@@ -80,6 +92,12 @@ export const es = {
     loading: 'Revisando…',
     seeDetail: 'Ver detalle',
     expiresIn: 'Expira en',
+    expiredCaption: 'Vencido hace',
+    expiredTodayCaption: 'Vencido',
+    today: 'hoy',
+    expiredDaysValue: (n: number) => (n === 1 ? '1 día' : `${n} días`),
+    errorCaption: 'Error',
+    noValue: '—',
     legend: 'Leyenda',
     exampleNotice: 'Estás viendo una lista de ejemplo.',
     exampleCta: 'Agrega tus propios dominios',

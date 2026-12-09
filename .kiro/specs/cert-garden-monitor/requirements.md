@@ -111,9 +111,9 @@ Solo se consulta información pública: el certificado que cualquier servidor HT
 2. WHEN un dominio tiene estado `SANA` THEN la Interfaz web SHALL mostrar una planta verde y florecida, una margarita lila (ver Requirement 15).
 3. WHEN un dominio tiene estado `MARCHITA` THEN la Interfaz web SHALL mostrar una planta inclinada y de color ámbar.
 4. WHEN un dominio tiene estado `SECA` THEN la Interfaz web SHALL mostrar una planta seca y gris.
-5. WHEN un dominio tiene estado `PODRIDA` THEN la Interfaz web SHALL mostrar una planta corrompida (oscura, con hongos o espinas y un borde rojo de peligro) y una etiqueta "Vencido" junto con los días que lleva vencido (por ejemplo "Vencido hace 12 días").
+5. WHEN un dominio tiene estado `PODRIDA` THEN la Interfaz web SHALL mostrar una planta corrompida (oscura, con hongos o espinas y un borde rojo de peligro) y, en dos líneas, el texto "Vencido hace" y los días que lleva vencido (por ejemplo "Vencido hace" / "12 días"; ver Requirement 15.2).
 6. WHEN un dominio tiene estado `PODRIDA` THEN la Interfaz web SHALL distinguirla de las demás plantas con algo más que el color (por ejemplo un ícono de peligro), para que sea reconocible por personas con daltonismo.
-7. WHEN un dominio tiene estado `ERROR` THEN la Interfaz web SHALL mostrar una maceta vacía con un ícono de alerta y el motivo del error.
+7. WHEN un dominio tiene estado `ERROR` THEN la Interfaz web SHALL mostrar una maceta vacía con un ícono de alerta y el motivo del error (motivo corto en la tarjeta y completo en el detalle; ver Requirement 15.8).
 8. WHEN el usuario selecciona una planta THEN la Interfaz web SHALL mostrar el detalle del certificado: emisor, fechas de validez, SAN y fecha de la última revisión.
 9. WHEN se muestra el jardín THEN la Interfaz web SHALL ordenar las plantas de la más urgente a la más sana (`PODRIDA`, `ERROR`, `SECA`, `MARCHITA`, `SANA`).
 10. WHEN se muestra el jardín THEN la Interfaz web SHALL incluir una leyenda que explique qué significa cada estado.
@@ -220,11 +220,22 @@ Solo se consulta información pública: el certificado que cualquier servidor HT
 #### Acceptance Criteria
 
 1. WHEN un dominio tiene estado Sana THEN la Interfaz web SHALL mostrar siempre la misma planta: una margarita lila de cinco pétalos.
-2. WHEN una planta muestra los días restantes (Sana, Marchita o Seca) THEN la Interfaz web SHALL mostrar el texto "Expira en" y, en la línea siguiente, la cantidad de días (por ejemplo "74 días").
-3. WHEN un dominio tiene estado Podrida y la Interfaz web está en modo claro THEN la tarjeta SHALL usar un fondo claro con el borde rojo de peligro, no un fondo negro; en modo oscuro SHALL usar un fondo oscuro.
+2. WHEN se muestra la tarjeta de un dominio en el jardín o en el jardín de muestra THEN la Interfaz web SHALL mostrar debajo del nombre dos líneas: una etiqueta pequeña y, en la línea siguiente, un valor en negrita, según esta tabla:
+
+   | Estado | Etiqueta (es / en) | Valor (es / en) |
+   |---|---|---|
+   | Sana, Marchita, Seca | "Expira en" / "Expires in" | días restantes: "74 días" / "74 days" |
+   | Podrida, vencido hace 1 día o más | "Vencido hace" / "Expired" | "12 días" / "12 days ago" |
+   | Podrida, vencido hace menos de 1 día | "Vencido" / "Expired" | "hoy" / "today" |
+   | Error | "Error" / "Error" | motivo corto (Requirement 15.8) |
+   | Revisando | "Revisando…" / "Checking…" | "—" |
+
+3. WHEN un dominio tiene estado Podrida THEN la tarjeta SHALL tener el borde rojo de peligro; en modo claro SHALL usar un fondo claro (no negro), y en modo oscuro SHALL usar un fondo más claro que el fondo de la página, con una relación de contraste de al menos 3:1 entre el fondo y el tallo y las espinas de la planta, y de al menos 4.5:1 entre el fondo y los textos de la tarjeta.
 4. WHEN el nombre de un dominio no cabe en una línea THEN la Interfaz web SHALL cortarlo después de un punto (por ejemplo "tienda.example." / "com") y no en medio de una palabra.
 5. WHEN se muestra cualquier vista en una pantalla ancha THEN el contenido SHALL ocupar todo el ancho disponible junto al menú, sin dejar una franja vacía a la derecha.
 6. WHEN se muestra el selector de idioma THEN SHALL tener el mismo estilo que los demás botones de la barra superior (bordes, colores y modo oscuro), sin la lista desplegable nativa del navegador.
+7. WHEN se muestran varias tarjetas en una misma cuadrícula THEN todas SHALL tener la misma altura, sin importar el estado ni el largo del dominio, y la zona de texto (nombre, etiqueta y valor) SHALL no contener íconos ni emojis; el nombre SHALL ocupar como máximo dos líneas y, si no cabe, SHALL terminar en "…" y mostrar el nombre completo al pasar el cursor y en el nombre accesible de la tarjeta.
+8. WHEN un dominio tiene estado Error THEN la tarjeta SHALL mostrar un motivo corto de hasta tres palabras en el idioma elegido (por ejemplo "Timeout", "DNS", "IP no permitida"), y el detalle del certificado SHALL mostrar el motivo completo.
 
 ### Requirement 16: Importar y exportar
 

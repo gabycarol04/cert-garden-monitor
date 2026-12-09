@@ -1,0 +1,185 @@
+# Arquitectura de Cert Garden Monitor
+
+Este documento explica cómo está armada la aplicación: qué piezas tiene, cómo se conectan y qué datos viajan entre ellas. Está basado en el código de `src/` y `scripts/`.
+
+## Vista general
+
+La aplicación es un solo proyecto Next.js. La misma máquina sirve la **interfaz web**, que corre en el navegador, y la **API**, que corre en el servidor. El navegador no puede leer el certificado de otro sitio, así que se lo pide a la API, y la API se conecta al dominio.
+
+```mermaid
+flowchart LR
+  subgraph Navegador
+    UI["Interfaz web (React)"]
+    LS[("localStorage")]
+  end
+  subgraph Servidor["Servidor Next.js (Node.js)"]
+    API["POST /api/check"]
+    CACHE[("Caché en memoria, 1 hora")]
+  end
+  CLI["npm run check (terminal)"]
+  SITIO["Dominio:puerto (solo handshake TLS)"]
+
+  UI <--> LS
+  UI -- "{ domains }" --> API
+  API -- "{ results }" --> UI
+  API <--> CACHE
+  API --> SITIO
+  CLI --> SITIO
+```
+
+- **Interfaz web:** las pantallas Jardín, Lista, Mis dominios y Guía.
+- **API:** recibe la lista de dominios, revisa cada uno y devuelve los resultados.
+- **Comando de terminal:** hace lo mismo que la API, pero desde la terminal.
+- **localStorage:** el lugar del navegador donde se guardan la lista y las preferencias.
+- No hay base de datos ni servicios externos. Lo único que se consulta afuera es el certificado de cada dominio.
+
+## Interfaz web
+
+```mermaid
+flowchart TD
+  L["app/layout.tsx<br/>(script de modo claro/oscuro)"] --> S[AppShell]
+  S --> I18N[I18nProvider<br/>idioma]
+  I18N --> G[GardenProvider<br/>Mi lista y resultados]
+  G --> SH[Shell]
+  SH --> SB["Sidebar<br/>(DesktopSidebar / MobileSidebar)"]
+  SH --> TB[TopBar]
+  TB --> LANG[LanguageSelect]
+  TB --> THEME[ThemeToggle]
+  SH --> V{Ruta}
+  V -->|/jardin| GV[GardenView]
+  V -->|/lista| LV[ListView]
+  V -->|/dominios| DV[DomainsView]
+  V -->|/guia| GU[GuideView]
+  GV --> PC[PlantCard / LoadingCard]
+  GV --> CD[CertDetail]
+  GV --> LG[Legend]
+  GU --> PC
+  PC --> PA["plants/* (un dibujo por estado)"]
+  LV --> RB[ReportButtons]
+  DV --> RB
+```
+
+- **`layout.tsx`:** la base de todas las páginas. Antes de dibujar nada, un pequeño script aplica el modo claro u oscuro guardado, o el del sistema, para que no haya parpadeo.
+- **`AppShell`:** la estructura común: menú, barra superior y contenido. Como no se vuelve a montar al cambiar de pantalla, los resultados se conservan y no se vuelven a pedir.
+- **`I18nProvider`:** guarda el idioma (español o inglés) y entrega los textos de `lib/i18n/es.ts` o `en.ts`.
+- **`GardenProvider`:** guarda Mi lista y los resultados de la última revisión. Revisa al abrir la aplicación, cada 6 horas, al pulsar "Revisar ahora" y al agregar dominios. Si Mi lista está vacía, usa la Lista de ejemplo.
+- **`Sidebar`:** el menú lateral. Las opciones salen de `lib/client/views.ts`, así que para agregar una vista basta con sumar una entrada allí.
+- **`TopBar`:** el título, la última revisión, el botón "Revisar ahora", el selector de idioma y el botón de modo.
+- **Vistas:**
+  - **`GardenView`:** el jardín. Ordena las plantas de la más urgente a la más sana.
+  - **`ListView`:** la tabla ordenable.
+  - **`DomainsView`:** agregar, quitar, importar y exportar dominios.
+  - **`GuideView`:** la explicación de los estados y un jardín de muestra con datos simulados (`lib/client/sample-garden.ts`).
+- **`PlantCard` y `LoadingCard`:** la tarjeta de cada dominio. Todas tienen la misma estructura y la misma altura:
+  - el dibujo;
+  - el nombre del dominio, con espacio reservado para dos líneas;
+  - una etiqueta pequeña;
+  - un valor en negrita.
+
+  La función `cardCaption` (`lib/client/format.ts`) decide qué dicen la etiqueta y el valor: "Expira en / 74 días", "Vencido hace / 12 días", "Error / Timeout" o "Revisando… / —".
+- **`plants/*`:** un dibujo SVG por estado: margarita lila, planta marchita, planta seca, planta podrida, maceta con alerta y maceta cargando.
+- **`ReportButtons`:** descarga el reporte CSV o abre la ventana de imprimir con un reporte limpio, para guardarlo como PDF.
+
+## Flujo de una revisión
+
+```mermaid
+sequenceDiagram
+  participant UI as GardenProvider (navegador)
+  participant R as app/api/check/route.ts
+  participant H as handleCheckRequest
+  participant C as CertChecker (service.ts)
+  participant T as checkDomain (tls-check.ts)
+  participant D as Dominio
+
+  UI->>R: POST /api/check { domains }
+  R->>H: cuerpo de la petición
+  H->>H: valida JSON, de 1 a 50 dominios, formato de cada dominio
+  H->>C: checkMany(dominios)
+  loop cada dominio (máximo 10 a la vez)
+    alt revisado hace menos de 1 hora
+      C-->>H: resultado guardado (cached: true)
+    else
+      C->>T: checkDomain(host, puerto)
+      T->>T: dns.lookup → isAllowedIp (rechaza IP internas)
+      T->>D: tls.connect con SNI (reintenta si el servidor corta)
+      D-->>T: certificado
+      T->>T: X509Certificate → problemas → classifyCertificate
+      T-->>C: CertResult
+      C->>C: guarda en caché si no es ERROR
+    end
+  end
+  H-->>R: 200 { results }
+  R-->>UI: resultados
+```
+
+1. **`route.ts`:** recibe la petición y se la pasa a `handleCheckRequest`.
+2. **`handleCheckRequest`** (`lib/checker/handle-request.ts`): revisa que el cuerpo sea válido. Responde:
+   - **400** si el JSON está mal, si la lista está vacía, si tiene más de 50 dominios o si algún dominio es inválido.
+   - **413** si el cuerpo pasa de 20 KB.
+3. **`CertChecker`** (`lib/checker/service.ts`): revisa varios dominios a la vez, con un máximo de 10 en paralelo. Si un dominio se revisó hace menos de una hora, devuelve el resultado guardado. Los errores no se guardan, porque suelen ser pasajeros. Si un dominio falla, los demás siguen.
+4. **`checkDomain`** (`lib/checker/tls-check.ts`):
+   - Resuelve el DNS.
+   - Si alguna dirección es interna (privada, loopback, link-local, metadatos de la nube), rechaza el dominio con "Dirección no permitida" (`lib/checker/ip-guard.ts`).
+   - Se conecta a la dirección ya validada, completa solo el handshake TLS, lee el certificado y cierra la conexión. Nunca envía HTTP.
+   - Si el servidor corta la conexión, reintenta hasta 3 veces.
+   - Todo tiene un límite de 10 segundos.
+5. **`classifyCertificate`** (`lib/health/classify.ts`): decide el estado según la fecha de vencimiento y la hora actual en UTC.
+
+## Comando de terminal
+
+```mermaid
+flowchart LR
+  A["npm run check -- [--json] dominios"] --> B[scripts/check.ts]
+  B --> C["runCheckCli (lib/checker/cli.ts)"]
+  C --> H[handleCheckRequest]
+  H --> S[CertChecker → checkDomain]
+  C --> O["Tabla o JSON + código de salida 0, 1 o 2"]
+```
+
+El comando usa exactamente el mismo camino que la API. Sin dominios, revisa la Lista de ejemplo. Termina con:
+- **0** si todo está Sana o Marchita;
+- **1** si algún dominio está Seca, Podrida o Error;
+- **2** si se usó mal, por ejemplo con un dominio inválido.
+
+## Datos que viajan entre la interfaz y la API
+
+**Petición** (`POST /api/check`):
+
+```json
+{ "domains": ["github.com", "ejemplo.com:8443"] }
+```
+
+**Respuesta 200:** `{ "results": CertResult[] }`. Cada `CertResult` (`src/types/cert.ts`) trae:
+
+| Campo | Qué es |
+|---|---|
+| `domain`, `host`, `port` | El dominio revisado ("host" o "host:puerto") |
+| `status` | `HEALTHY`, `WILTING`, `DRY`, `ROTTEN` o `ERROR` (Sana, Marchita, Seca, Podrida, Error) |
+| `daysRemaining` | Días enteros hasta el vencimiento, redondeados hacia abajo |
+| `expiredDays` | Días desde que venció (solo Podrida) |
+| `notBefore`, `notAfter` | Fechas de validez del certificado |
+| `issuer`, `commonName`, `san` | Emisor, nombre común y nombres alternativos |
+| `issues` | Problemas detectados: vencido, todavía no válido, autofirmado, no coincide con el dominio, emisor no reconocido |
+| `error`, `errorMessage` | Código y texto del error, si no se pudo leer el certificado |
+| `checkedAt`, `cached` | Cuándo se revisó y si el resultado viene de la caché |
+
+**Respuestas de error:** `{ "error": "<motivo en español>" }`, con código 400 o 413.
+
+La interfaz traduce los estados y los errores usando sus códigos, así que el idioma elegido no depende de la API.
+
+## Qué se guarda en el navegador
+
+Todo se guarda en `localStorage` (`lib/storage/local-store.ts`). Nada se envía a un servidor.
+
+| Clave | Qué guarda |
+|---|---|
+| `cgm.domains` | Mi lista (hasta 50 dominios) |
+| `cgm.sidebarCollapsed` | Si el menú está colapsado |
+| `cgm.locale` | El idioma elegido (`es` o `en`) |
+| `cgm.theme` | El modo elegido (`light` o `dark`); si no existe, se sigue el del sistema |
+
+Los resultados de las revisiones no se guardan: viven en memoria mientras la pestaña está abierta.
+
+---
+
+Última actualización: 2026-12-08 — creación del mapa e inclusión de tarjetas uniformes (PlantCard/LoadingCard)

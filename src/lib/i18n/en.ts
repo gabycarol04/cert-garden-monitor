@@ -63,6 +63,17 @@ export const en: Dictionary = {
     internal_error: 'Unexpected error while checking the domain',
   },
 
+  errorsShort: {
+    timeout: 'Timeout',
+    dns_error: 'DNS',
+    connection_refused: 'Refused',
+    connection_error: 'No connection',
+    tls_error: 'TLS',
+    address_not_allowed: 'IP not allowed',
+    no_certificate: 'No certificate',
+    internal_error: 'Internal',
+  },
+
   issues: {
     expired: 'Expired',
     not_yet_valid: 'Not valid yet',
@@ -79,6 +90,12 @@ export const en: Dictionary = {
     loading: 'Checking…',
     seeDetail: 'See details',
     expiresIn: 'Expires in',
+    expiredCaption: 'Expired',
+    expiredTodayCaption: 'Expired',
+    today: 'today',
+    expiredDaysValue: (n: number) => (n === 1 ? '1 day ago' : `${n} days ago`),
+    errorCaption: 'Error',
+    noValue: '—',
     legend: 'Legend',
     exampleNotice: 'You are looking at an example list.',
     exampleCta: 'Add your own domains',

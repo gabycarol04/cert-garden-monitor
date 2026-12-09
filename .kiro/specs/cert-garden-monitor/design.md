@@ -49,13 +49,13 @@ Para publicarlo más adelante basta con `npm run build && npm start` en cualquie
 - **Solo el handshake (Req 9.3).** Se cierra el socket apenas llega `secureConnect`. Nunca se escribe en él.
 - **Bloqueo de IP (Req 9.1).** Primero se resuelve el DNS con `dns.lookup`. Si **alguna** IP es interna, el dominio se rechaza. La conexión va a la IP ya validada, con `servername` igual al dominio, para que no se pueda cambiar el DNS entre la validación y la conexión. También se bloquean las IPv4 escritas como IPv6 (`::ffff:10.0.0.1`), NAT64, 6to4 y Teredo.
 - **Vencido frente a días restantes (Req 7.3, 7.4 y 10.1).** Se compara el instante exacto: si `notAfter` ya pasó, el estado es ROTTEN aunque los días redondeados den 0. Un certificado vigente con otros problemas, como uno autofirmado, conserva el estado según sus días, y los problemas aparecen en el detalle.
-- **"Vencido hoy".** Si venció hace menos de 24 horas, la etiqueta dice "Vencido hoy" en lugar de "Vencido hace 0 días".
+- **"Vencido hoy".** Si venció hace menos de 24 horas, la tarjeta dice "Vencido" / "hoy", y la Lista y los reportes dicen "Vencido hoy", en lugar de "Vencido hace 0 días".
 - **Timeout (Req 5.5).** Un solo límite de 10 s cubre el DNS, la conexión y el handshake. Al vencer se cierra el socket.
 - **Caché (Req 5.9).** Es un `Map` en memoria del servidor que se conserva entre recargas en desarrollo. Los resultados ERROR no se guardan porque suelen ser pasajeros.
 - **Cambio de vista sin volver a consultar (Req 3.5).** `AppShell` está en el layout raíz, así que permanece montado al navegar entre `/jardin`, `/lista` y `/dominios`.
 - **Menú.** En pantallas de 768 px o más se muestra fijo, expandido o colapsado, y el estado se guarda en localStorage. Con menos de 768 px se abre como panel superpuesto que se cierra al elegir una opción o con Escape. El corte usa el breakpoint `md` de Tailwind, sin JavaScript.
 - **Puerto ocupado (Req 1.4).** `scripts/dev.mjs` comprueba el puerto antes de arrancar y explica cómo usar otro (`PORT=3001 npm run dev`).
-- **Accesibilidad.** Las plantas son botones con nombre accesible (dominio, estado y días). ROTTEN lleva ícono de calavera y borde rojo, y ERROR un triángulo de alerta. Las animaciones respetan `prefers-reduced-motion` y el modo oscuro sigue la preferencia del sistema.
+- **Accesibilidad.** Las plantas son botones con nombre accesible (dominio, estado y días). ROTTEN lleva la calavera en la esquina y el borde rojo, y ERROR el triángulo de alerta dibujado en la maceta. La zona de texto de la tarjeta no tiene íconos. Las animaciones respetan `prefers-reduced-motion` y el modo oscuro sigue la preferencia del sistema.
 
 ## Comando de terminal (Requirement 11)
 
@@ -76,8 +76,14 @@ Para publicarlo más adelante basta con `npm run build && npm start` en cualquie
 - **Guía (Req 14).** La ruta `/guia` usa datos simulados (`sample-garden.ts`) para mostrar todos los estados. La Lista de ejemplo suma `no-existe.invalid`: el dominio `.invalid` está reservado y nunca resuelve, así que siempre da Error. Seca y Marchita no se pueden garantizar con dominios reales porque dependen de las fechas reales, y por eso se muestran en la guía.
 - **Diseño (Req 15).**
   - La planta Sana es una margarita lila.
-  - En Sana, Marchita y Seca, la tarjeta muestra "Expira en" y, en la línea siguiente, los días.
-  - La tarjeta Podrida usa `bg-red-50` en modo claro y `bg-stone-950` en modo oscuro, siempre con borde rojo y calavera.
+  - Todas las tarjetas (`PlantCard` y `LoadingCard`) comparten `CardBody`, así que todas miden lo mismo (Req 15.7). Llevan:
+    - el dibujo, de alto fijo;
+    - el nombre, con `line-clamp-2` y `min-h-10`: dos líneas reservadas, "…" si no cabe, y el nombre completo en `title` y en `aria-label`;
+    - una etiqueta en `text-xs`;
+    - un valor en `text-sm font-semibold`.
+  - `cardCaption(r, t)` (`lib/client/format.ts`) decide la etiqueta y el valor: "Expira en / N días", "Vencido hace / N días", "Vencido / hoy" o "Error / motivo corto". El motivo corto sale de `errorsShort` (Req 15.8). `loadingCaption` da "Revisando… / —". El motivo completo sigue en `CertDetail`.
+  - La tarjeta Podrida usa `bg-red-50` en modo claro. En modo oscuro usa `#9a6672`, un malva medio con contraste 3.1:1 contra el tallo `#3b1f3a` y 4.6:1 contra el texto blanco (Req 15.3).
+  - El borde de Podrida mide 2 px, igual que en las demás tarjetas, y se refuerza con un anillo rojo para no cambiar la altura.
   - `DomainName` agrega `<wbr>` después de cada punto, para que el dominio se corte ahí.
   - Las vistas no tienen ancho máximo y ocupan todo el espacio junto al menú.
   - El idioma se elige con dos botones (ES y EN) con `aria-pressed`, en lugar de la lista desplegable nativa.
