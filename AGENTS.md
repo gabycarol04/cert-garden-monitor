@@ -15,3 +15,14 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Reglas del proyecto
+
+Antes de trabajar en este proyecto, lee:
+
+- La especificación: `.kiro/specs/cert-garden-monitor/` (requirements.md, design.md, tasks.md). Si el código y la spec no coinciden, pregunta antes de cambiar cualquiera de los dos.
+- Las reglas permanentes: todos los archivos de `.kiro/steering/`.
+- Las skills disponibles: `.kiro/skills/`.
+- El mapa de arquitectura: `docs/arquitectura.md`.
+
+Este proyecto es un experimento de spec-driven development: el código lo escribe un agente de IA a partir de la spec, y la revisión humana se hace sobre el comportamiento, no sobre el código. Por eso, al reportar cambios, describe qué hace la app y cómo comprobarlo, en español y en lenguaje claro.
