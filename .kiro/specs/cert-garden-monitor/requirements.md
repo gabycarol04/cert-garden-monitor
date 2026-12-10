@@ -2,11 +2,11 @@
 
 ## Introduction
 
-**Cert Garden Monitor** (repositorio `cert-garden-monitor`) es una aplicación web que vigila los certificados HTTPS (TLS) de una lista de dominios y representa cada uno como una planta. El estado de la planta refleja cuántos días faltan para que venza el certificado: una planta sana indica que hay tiempo de sobra, una marchita indica que se acerca el vencimiento y una seca indica que el certificado venció o no se pudo verificar.
+**Cert Garden Monitor** (repositorio `cert-garden-monitor`) es una aplicación web que vigila los certificados HTTPS (TLS) de una lista de dominios y representa cada uno como una planta. El estado de la planta refleja cuántos días faltan para que venza el certificado: una planta sana indica que hay tiempo de sobra, una marchita indica que se acerca el vencimiento, una seca indica que vence en pocos días, una podrida indica que ya venció y una maceta vacía indica que no se pudo leer el certificado (ver Requirement 7).
 
 La aplicación se abre en el navegador y se puede publicar en un dominio propio. Tiene un menú lateral izquierdo colapsable para cambiar de vista y para que cada usuario administre su propia lista de dominios.
 
-Esta es la **Fase 1** del proyecto. La Fase 2 (radar de Certificate Transparency y detección de phishing) queda fuera de este alcance.
+Esta es la **Fase 1** del proyecto. La Fase 2 (radar de Certificate Transparency y detección de phishing) se especifica aparte, en la spec `cert-radar`, que modifica los Requirements 2, 3 y 14 de esta spec.
 
 Solo se consulta información pública: el certificado que cualquier servidor HTTPS entrega al conectarse.
 
@@ -52,7 +52,7 @@ Solo se consulta información pública: el certificado que cualquier servidor HT
 4. WHEN el usuario presiona el botón de expandir THEN la Interfaz web SHALL volver a mostrar el menú completo.
 5. WHEN el usuario recarga la página THEN la Interfaz web SHALL recordar si el menú estaba colapsado o expandido.
 6. WHEN la pantalla mide menos de 768 px THEN la Interfaz web SHALL ocultar el menú y mostrar un botón de menú que lo abra como panel superpuesto; al elegir una opción el panel SHALL cerrarse.
-7. WHEN el usuario elige una opción del menú THEN la Interfaz web SHALL resaltar la opción activa y SHALL cambiar la URL (por ejemplo `/jardin`, `/lista`, `/dominios`), para que cada vista se pueda abrir con un enlace directo.
+7. WHEN el usuario elige una opción del menú THEN la Interfaz web SHALL resaltar la opción activa y SHALL cambiar la URL (`/jardin`, `/lista`, `/dominios` o `/guia`), para que cada vista se pueda abrir con un enlace directo.
 8. WHEN el usuario navega con teclado THEN todas las opciones del menú y el botón de colapsar SHALL ser accesibles con Tab y Enter.
 9. WHEN se muestra el botón de colapsar o expandir THEN la Interfaz web SHALL mostrarlo solo con un ícono (sin texto), con un nombre accesible para lectores de pantalla y un tooltip que diga "Colapsar menú" o "Expandir menú".
 10. WHEN se muestra el menú THEN ningún otro elemento de la pantalla SHALL taparlo ni superponerse a sus botones.
@@ -69,6 +69,7 @@ Solo se consulta información pública: el certificado que cualquier servidor HT
 4. WHEN el usuario elige "Mis dominios" en el menú THEN la Interfaz web SHALL mostrar la pantalla de gestión de dominios descrita en el Requirement 4.
 5. WHEN el usuario cambia de vista THEN la Interfaz web SHALL mostrar los mismos datos de la última revisión, sin volver a consultar los certificados.
 6. WHERE se agregue la Fase 2 THEN el menú SHALL poder incorporar nuevas vistas (como "Radar") sin cambiar la estructura de las existentes.
+7. WHEN el usuario elige "Guía" en el menú THEN la Interfaz web SHALL mostrar la guía de estados descrita en el Requirement 14. El menú SHALL mostrar las opciones en este orden: "Jardín", "Lista", "Mis dominios" y "Guía".
 
 ### Requirement 4: Gestión de la lista de dominios
 
@@ -83,7 +84,7 @@ Solo se consulta información pública: el certificado que cualquier servidor HT
 5. IF el texto ingresado no es un nombre de dominio válido THEN la Interfaz web SHALL no agregarlo y SHALL indicarlo en el resumen del Requirement 4.12, junto al campo.
 6. IF el dominio es un Dominio repetido THEN la Interfaz web SHALL no duplicarlo y SHALL indicarlo en el resumen del Requirement 4.12, junto al campo.
 7. WHEN el usuario presiona "Quitar" en un dominio THEN el Sistema SHALL eliminarlo de Mi lista y de todas las vistas.
-8. IF Mi lista tiene tantos dominios como el Límite de Mi lista THEN la Interfaz web SHALL desactivar el campo "Agregar dominio", su botón "Agregar" y el botón "Importar archivo .txt", sin quitarlos de la pantalla, y SHALL mostrar junto a ellos un aviso informativo (no de error) que explique que están desactivados porque Mi lista está llena y que hay que quitar algún dominio para agregar otro (ver Requirement 4.13 y 4.14).
+8. IF Mi lista tiene tantos dominios como el Límite de Mi lista THEN la Interfaz web SHALL desactivar el campo "Agregar dominio", su botón "Agregar" y el botón "Importar archivo .txt", sin quitarlos de la pantalla, y SHALL mostrar justo arriba del campo "Agregar dominio" un aviso informativo (no de error) que explique que están desactivados porque Mi lista está llena y que hay que quitar algún dominio para agregar otro (ver Requirement 4.13 y 4.14).
 9. WHEN el usuario cierra el navegador y vuelve a abrir la aplicación en el mismo navegador THEN el Sistema SHALL conservar Mi lista.
 10. WHEN un usuario abre la aplicación por primera vez y Mi lista está vacía THEN el Sistema SHALL mostrar la Lista de ejemplo (por ejemplo `github.com`, `wikipedia.org`, `expired.badssl.com`) y una invitación a agregar sus propios dominios.
 11. WHEN el usuario presiona "Exportar lista (.txt)" THEN el Sistema SHALL descargar Mi lista como archivo de texto; WHEN el usuario importa ese archivo y confirma la vista previa THEN el Sistema SHALL agregar los dominios que contiene (ver Requirement 16.9 a 16.13).
@@ -108,6 +109,7 @@ Solo se consulta información pública: el certificado que cualquier servidor HT
 7. WHEN falla la revisión de un dominio THEN el Sistema SHALL continuar revisando los demás.
 8. WHEN se piden varios dominios a la vez THEN el Verificador SHALL revisarlos de forma concurrente, con un máximo configurable de conexiones simultáneas (por defecto 10).
 9. WHEN un dominio ya se revisó hace menos de 1 hora THEN la API SHALL devolver el resultado guardado en caché en lugar de conectarse de nuevo.
+10. WHEN el certificado no tiene nombre de titular (subject vacío, como en `no-subject.badssl.com`) THEN el Verificador SHALL leer igualmente sus datos, SHALL dejar vacío el nombre común (CN) y SHALL asignar el estado según los días restantes, sin marcarlo como `ERROR`.
 
 ### Requirement 6: Vista del jardín
 
@@ -217,7 +219,7 @@ Solo se consulta información pública: el certificado que cualquier servidor HT
 
 1. WHEN el usuario elige "Guía" en el menú THEN la Interfaz web SHALL mostrar la vista `/guia` con todos los estados: Sana, Marchita, Seca, Podrida y Error.
 2. WHEN se muestra la guía THEN cada estado SHALL incluir su planta, su nombre, su ícono y la regla que lo define (por ejemplo "más de 30 días para que venza").
-3. WHEN se muestra la guía THEN la Interfaz web SHALL incluir un jardín de muestra con datos simulados, claramente marcado como ejemplo, donde aparezca una planta de cada estado.
+3. WHEN se muestra la guía THEN la Interfaz web SHALL incluir un jardín de muestra con datos simulados, claramente marcado como ejemplo, donde aparezca al menos una planta de cada estado.
 4. WHEN el usuario ya agregó dominios propios THEN la guía SHALL seguir disponible en el menú y SHALL mostrar el mismo contenido.
 5. WHEN se muestra la Lista de ejemplo THEN la Interfaz web SHALL incluir al menos un dominio que produzca el estado Error, y SHALL incluir un enlace a la guía para ver todos los estados.
 
@@ -277,7 +279,7 @@ Solo se consulta información pública: el certificado que cualquier servidor HT
 
 ### Fase 2
 
-- Radar en vivo de Certificate Transparency.
-- Detección de dominios sospechosos de phishing.
+El radar en vivo de Certificate Transparency y la detección de dominios sospechosos de phishing ya no están fuera de alcance del proyecto: se especifican en la spec `cert-radar`. Siguen fuera de alcance de esta spec:
+
 - Notificaciones por email, Slack o Telegram.
 - Cuentas de usuario y sincronización de Mi lista entre dispositivos.

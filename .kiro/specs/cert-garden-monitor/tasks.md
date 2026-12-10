@@ -211,6 +211,11 @@
   - [x] 29.2 Comprobar que, fuera de la vista previa y de los mensajes de resultado, la app se comporta igual: las demás pruebas end-to-end pasan sin cambios.
   - [x] 29.3 Skill `spec-sync` para confirmar que la spec y el código coinciden.
 
+- [x] 30. Certificado sin nombre de titular
+  - `readName` en `tls-check.ts` acepta un nombre vacío. Antes, `no-subject.badssl.com` daba "Error / Interno".
+  - Prueba: `tests/unit/no-subject.test.ts`, con el certificado guardado en `tests/fixtures/no-subject.der`.
+  - _Requirements: 5.3, 5.10_
+
 - [ ] 12. Verificación final
   - [x] 12.1 `npm run lint` sin errores
   - [x] 12.2 `npm test` (89 pruebas, unitarias e integración)

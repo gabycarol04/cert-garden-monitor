@@ -51,6 +51,7 @@ Para publicarlo más adelante basta con `npm run build && npm start` en cualquie
 ## Decisiones
 
 - **Leer certificados inválidos (Req 5.4).** `tls.connect` usa `rejectUnauthorized: false` para que el handshake termine con cualquier certificado. Después se calcula cada problema: vencido, todavía no válido, autofirmado (el certificado se firma a sí mismo), dominio que no coincide (`X509Certificate.checkHost`) y emisor no reconocido (`authorizationError` de Node).
+- **Nombres vacíos (Req 5.10).** `X509Certificate` devuelve `undefined` cuando el subject o el issuer están vacíos. `readName` lo trata como "sin valor": el CN queda en `null` y el estado se calcula igual.
 - **Solo el handshake (Req 9.3).** Se cierra el socket apenas llega `secureConnect`. Nunca se escribe en él.
 - **Bloqueo de IP (Req 9.1).** Primero se resuelve el DNS con `dns.lookup`. Si **alguna** IP es interna, el dominio se rechaza. La conexión va a la IP ya validada, con `servername` igual al dominio, para que no se pueda cambiar el DNS entre la validación y la conexión. También se bloquean las IPv4 escritas como IPv6 (`::ffff:10.0.0.1`), NAT64, 6to4 y Teredo.
 - **Vencido frente a días restantes (Req 7.3, 7.4 y 10.1).** Se compara el instante exacto: si `notAfter` ya pasó, el estado es ROTTEN aunque los días redondeados den 0. Un certificado vigente con otros problemas, como uno autofirmado, conserva el estado según sus días, y los problemas aparecen en el detalle.
