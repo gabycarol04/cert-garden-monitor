@@ -15,6 +15,7 @@
     "test:e2e": "playwright test",
     "check": "tsx scripts/check.ts",
     "screenshots": "tsx scripts/screenshots.ts",
+    "radar:demo-data": "tsx scripts/generate-demo-events.ts",
     "lint": "eslint . && tsc --noEmit",
     "format": "prettier --write ."
   },
