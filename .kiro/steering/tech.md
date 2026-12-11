@@ -18,6 +18,11 @@ inclusion: always
 | Resolución DNS y bloqueo de IPs privadas | Módulos nativos `node:dns` y `node:net` | Sin dependencias externas |
 | Caché de 1 hora | En memoria del servidor (`Map` con expiración) | No requiere base de datos en local |
 | Lista del usuario y estado del menú | `localStorage` del navegador | No requiere base de datos ni cuentas |
+| Radar: servidor → navegador (cert-radar) | Server-Sent Events en un Route Handler, con latido cada 15 s | Funciona con `next start` sin un servidor propio; los WebSockets no funcionan en Route Handlers |
+| Radar: navegador → servidor (cert-radar) | `POST`, `PUT` y `DELETE` en JSON, con una cookie de sesión `HttpOnly`, `Secure` y `SameSite=Strict` | El identificador secreto nunca va en la URL |
+| Radar: sesiones, Eventos y contadores (cert-radar) | En memoria del servidor (una sola tarea) | No requiere base de datos ni almacén compartido |
+| Radar: Dominio registrado (cert-radar) | `tldts`, versión fija | La plataforma no trae la Public Suffix List (justificado en el `design.md` de cert-radar) |
+| Radar: cliente de la Fuente CT (cert-radar) | `ws`, versión fija, solo en el servidor | El WebSocket de Node 24 no puede enviar *pings* (justificado en el `design.md` de cert-radar) |
 | Pruebas unitarias e integración | Vitest | Rápido y compatible con TypeScript |
 | Pruebas de la interfaz (end-to-end) | Playwright | Prueba el menú, las vistas y la gestión de dominios en un navegador real |
 | Calidad de código | ESLint + Prettier (configuración por defecto de Next.js) | Estilo consistente |
@@ -31,11 +36,17 @@ inclusion: always
 - `npm run check`: ejecuta el comando de terminal del Requirement 11 de la spec (salida en tabla o `--json`).
 - `npm run lint`: revisa el estilo del código.
 
+Del Radar (cert-radar). Cada uno se agrega en la tarea que lo construye:
+
+- `npm run radar:demo-data`: genera el archivo del Modo demo (tarea 2).
+- `npm run radar:validation-check` y `npm run radar:validation-hash --reason "<motivo>"`: revisan el conjunto de validación y regeneran su huella (tarea 11).
+- `npm run test:perf`: pruebas de rendimiento del Radar, aparte de `npm test` y `npm run test:e2e` (tarea 23).
+
 ## Reglas
 
-1. **Sin servicios externos en local:** nada de bases de datos, Docker, cuentas en la nube ni variables de entorno obligatorias para arrancar.
+1. **Sin servicios externos en local:** nada de bases de datos, Docker, cuentas en la nube ni variables de entorno obligatorias para arrancar. Sin `CT_SOURCE_URL`, el Radar funciona en Modo demo, y las pruebas siempre lo usan.
 2. **Dependencias mínimas:** no agregues una librería si la plataforma (Node.js, Next.js o el navegador) ya resuelve el problema. Si agregas una, justifícalo en `design.md`.
-3. **El Verificador solo corre en el servidor**, nunca en el navegador. La Interfaz web solo habla con la API.
+3. **El Verificador y el Radar solo corren en el servidor**, nunca en el navegador. La Interfaz web solo habla con la API. El Radar nunca conecta el navegador con la Fuente CT.
 4. **Seguridad desde el inicio:** valida todas las entradas, aplica el bloqueo de IPs privadas del Requirement 9 *después* de resolver el DNS y nunca registres en logs datos sensibles.
 5. **Toda regla de negocio va con pruebas:** cada criterio de aceptación con lógica (umbrales, validación de dominios, bloqueo de IPs) tiene al menos una prueba que menciona el número de requisito en su nombre, por ejemplo `Req 7.3: 7 días restantes es SECA`.
 6. **Antes de marcar una tarea como terminada:** ejecuta `npm run lint`, `npm test` y, si la tarea toca la interfaz, `npm run test:e2e`. Todo debe pasar.
