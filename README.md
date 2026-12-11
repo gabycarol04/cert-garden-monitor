@@ -145,9 +145,10 @@ Cada prueba automática menciona el requisito que verifica, así que es posible 
 ## Pruebas
 
 ```bash
-npm test           # lógica y conexión real con badssl.com (necesita internet)
-npm run test:e2e   # navegador real: menú, vistas y gestión de dominios
-npm run lint       # estilo y tipos
+npm test                  # lógica, sin internet
+npm run test:integration  # conexión real con badssl.com y github.com (necesita internet)
+npm run test:e2e          # navegador real: menú, vistas y gestión de dominios
+npm run lint              # estilo y tipos
 ```
 
 La primera vez, antes de `npm run test:e2e`, instala el navegador de pruebas:

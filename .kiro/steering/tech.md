@@ -31,7 +31,8 @@ inclusion: always
 
 - `npm install`: instala todo.
 - `npm run dev`: levanta la aplicación en `http://localhost:3000`.
-- `npm test`: ejecuta las pruebas unitarias y de integración.
+- `npm test`: ejecuta las pruebas que no dependen de internet (`tests/unit`).
+- `npm run test:integration`: ejecuta las pruebas que se conectan a servicios reales (`tests/integration`, badssl.com y github.com). Necesita internet. Cada prueba tiene 15 segundos y un reintento automático.
 - `npm run test:e2e`: ejecuta las pruebas de Playwright.
 - `npm run check`: ejecuta el comando de terminal del Requirement 11 de la spec (salida en tabla o `--json`).
 - `npm run lint`: revisa el estilo del código.
@@ -40,7 +41,7 @@ Del Radar (cert-radar). Cada uno se agrega en la tarea que lo construye:
 
 - `npm run radar:demo-data`: genera el archivo del Modo demo (tarea 2).
 - `npm run radar:validation-check` y `npm run radar:validation-hash --reason "<motivo>"`: revisan el conjunto de validación y regeneran su huella (tarea 11).
-- `npm run test:perf`: pruebas de rendimiento del Radar, aparte de `npm test` y `npm run test:e2e` (tarea 23).
+- `npm run test:perf`: pruebas de rendimiento del Radar, aparte de `npm test`, `npm run test:integration` y `npm run test:e2e` (tarea 23).
 
 ## Reglas
 
@@ -49,6 +50,6 @@ Del Radar (cert-radar). Cada uno se agrega en la tarea que lo construye:
 3. **El Verificador y el Radar solo corren en el servidor**, nunca en el navegador. La Interfaz web solo habla con la API. El Radar nunca conecta el navegador con la Fuente CT.
 4. **Seguridad desde el inicio:** valida todas las entradas, aplica el bloqueo de IPs privadas del Requirement 9 *después* de resolver el DNS y nunca registres en logs datos sensibles.
 5. **Toda regla de negocio va con pruebas:** cada criterio de aceptación con lógica (umbrales, validación de dominios, bloqueo de IPs) tiene al menos una prueba que menciona el número de requisito en su nombre, por ejemplo `Req 7.3: 7 días restantes es SECA`.
-6. **Antes de marcar una tarea como terminada:** ejecuta `npm run lint`, `npm test` y, si la tarea toca la interfaz, `npm run test:e2e`. Todo debe pasar.
+6. **Antes de marcar una tarea como terminada:** ejecuta `npm run lint`, `npm test`, `npm run test:e2e` si la tarea toca la interfaz, y `npm run test:integration` si la tarea toca el Verificador (`src/lib/checker`). Todo debe pasar. Si `test:integration` falla por un sitio externo que no responde, se informa y se vuelve a intentar más tarde; no se cambia el código para que pase.
 7. **Fechas siempre en UTC**, y la lógica de fechas recibe el reloj como parámetro para poder simularlo en las pruebas.
 8. **Accesibilidad:** elementos interactivos navegables con teclado, etiquetas `aria` donde haga falta y contraste suficiente en modo claro y oscuro.

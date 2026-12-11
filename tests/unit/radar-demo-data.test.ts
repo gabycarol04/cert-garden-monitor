@@ -11,6 +11,13 @@ const ofKind = (...kinds: DemoKind[]): DemoEntry[] => entries.filter((e) => kind
 /** Marcas de uso masivo de la Lista de vigilancia inicial (Requirement 6.1). */
 const BRANDS = ['paypal', 'apple', 'microsoft', 'google', 'amazon', 'netflix', 'facebook', 'instagram', 'whatsapp'];
 const RESERVED = /\.(example|test)$/;
+/** Palabras de engaño del Requirement 7.2e. */
+const DECEPTION = ['login', 'secure', 'seguro', 'verify', 'verificar', 'account', 'cuenta', 'update', 'soporte', 'support', 'wallet', 'pago', 'billing', 'gift', 'gifts', 'regalo', 'deals', 'promo', 'premio', 'prime', 'id', 'reembolso', 'refund'];
+/** Requirement 7.2f, con un Dominio registrado de dos etiquetas (`algo.example` o `algo.test`). */
+function hasAnomalousStructure(domain: string): boolean {
+  const labels = domain.split('.');
+  return labels.length - 2 >= 4 || labels.some((l) => (l.match(/-/g) ?? []).length >= 3);
+}
 
 /** Formato válido de una línea: lo mismo que exigirá el Modo demo (Requirement 1.7). */
 function parseValid(raw: string): { domains: string[]; issuer: string } | null {
@@ -45,8 +52,28 @@ describe('cert-radar Requirement 2.3: archivo grabado del Modo demo', () => {
     expect(ofKind(`imitation-${signal}` as DemoKind).length).toBeGreaterThanOrEqual(10);
   });
 
+  it('Req 2.3 y 7.2a: hay imitaciones con la marca contenida sola, sin palabra de engaño ni estructura anómala', () => {
+    const alone = ofKind('imitation-a-alone');
+    expect(alone.length).toBeGreaterThanOrEqual(8);
+    for (const e of alone) {
+      const words = domainsOf(e)[0].split(/[.-]/);
+      expect(words).toContain(e.brand);
+      expect(words.some((w) => DECEPTION.includes(w))).toBe(false);
+      expect(hasAnomalousStructure(domainsOf(e)[0])).toBe(false);
+    }
+  });
+
+  it('Req 2.3 y 7.2f: hay imitaciones con estructura anómala (4 o más etiquetas antes del Dominio registrado, o 3 o más guiones)', () => {
+    const structure = ofKind('imitation-f');
+    expect(structure.length).toBeGreaterThanOrEqual(8);
+    for (const e of structure) expect(hasAnomalousStructure(domainsOf(e)[0])).toBe(true);
+    const byLabels = structure.filter((e) => domainsOf(e)[0].split('.').length - 2 >= 4);
+    expect(byLabels.length).toBeGreaterThan(0);
+    expect(byLabels.length).toBeLessThan(structure.length);
+  });
+
   it('Req 2.3: todas las imitaciones y dominios sospechosos son inventados, en .example o .test', () => {
-    const suspicious = ofKind('imitation-a', 'imitation-b', 'imitation-c', 'imitation-d').flatMap(domainsOf);
+    const suspicious = ofKind('imitation-a', 'imitation-b', 'imitation-c', 'imitation-d', 'imitation-a-alone', 'imitation-f').flatMap(domainsOf);
     const inLarge = ofKind('large-suspicious').flatMap(domainsOf).filter((d) => BRANDS.some((b) => d.includes(b)));
     const inPriority = ofKind('emission-priority').flatMap(domainsOf).filter((d) => !DEMO_EMISSION_DOMAINS.some((w) => d === w || d.endsWith(`.${w}`) || d === `*.${w}`));
     for (const domain of [...suspicious, ...inLarge, ...inPriority]) expect(domain).toMatch(RESERVED);

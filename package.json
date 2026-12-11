@@ -12,6 +12,7 @@
     "start": "next start",
     "test": "vitest run",
     "test:unit": "vitest run tests/unit",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:e2e": "playwright test",
     "check": "tsx scripts/check.ts",
     "screenshots": "tsx scripts/screenshots.ts",

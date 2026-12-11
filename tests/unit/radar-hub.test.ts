@@ -1,0 +1,265 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { RADAR_SAMPLE_PER_S, RADAR_SERVER_EVENTS } from '@/lib/config/radar-limits';
+import { RadarHub, summarize } from '@/lib/radar/hub';
+import { createRadarLogger, formatRadarLog, type RadarLogEvent, type RadarLogFields } from '@/lib/radar/log';
+import type { RadarOutgoing } from '@/lib/radar/session';
+import { nextEventId, type CtSource, type SourceHandlers, type SourceKind } from '@/lib/radar/source/ct-source';
+import { DemoSource } from '@/lib/radar/source/demo-source';
+import type { Counters, RadarEvent } from '@/types/radar';
+
+const START = Date.UTC(2026, 11, 10, 12, 0, 0);
+const SECRET_DOMAIN = 'mi-dominio-privado.example';
+
+/** Fuente que la prueba controla: emite cuando se le pide. */
+class FakeSource implements CtSource {
+  readonly kind: SourceKind = 'demo';
+  handlers: SourceHandlers | null = null;
+  starts = 0;
+  stops = 0;
+  start(handlers: SourceHandlers) {
+    this.handlers = handlers;
+    this.starts += 1;
+  }
+  stop() {
+    this.handlers = null;
+    this.stops += 1;
+  }
+  emit(count: number, domain = SECRET_DOMAIN) {
+    for (let i = 0; i < count; i++) {
+      this.handlers?.onEvent({
+        id: nextEventId(),
+        receivedAt: new Date(Date.now()).toISOString(),
+        domains: [`*.${domain}`, `www.${domain}`],
+        domainsOmitted: 0,
+        issuer: "Let's Encrypt R10",
+        notBefore: null,
+        notAfter: null,
+        logName: null,
+      });
+    }
+  }
+}
+
+function setup() {
+  const source = new FakeSource();
+  const logs: string[] = [];
+  const hub = new RadarHub({
+    now: () => Date.now(),
+    createSource: () => source,
+    log: createRadarLogger((l) => logs.push(l)),
+    liveAvailable: false,
+  });
+  return { hub, source, logs };
+}
+
+function collect(hub: RadarHub, sessionId: string) {
+  const messages: RadarOutgoing[] = [];
+  hub.attach(sessionId, (m) => messages.push(m));
+  const of = (event: string) => messages.filter((m) => m.kind === 'event' && m.event === event);
+  return {
+    messages,
+    samples: () => of('sample').length,
+    lastCounters: () => (of('counters').at(-1) as { data: Counters } | undefined)?.data,
+  };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: START });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('cert-radar Requirement 1.3 y 10.7: una sola fuente, según haya sesiones', () => {
+  it('Req 10.7: la fuente arranca con la primera sesión y no se repite con la segunda', () => {
+    const { hub, source } = setup();
+    const a = hub.openSession('demo');
+    hub.openSession('demo');
+    expect(source.starts).toBe(1);
+    expect(hub.stats().runningSources).toEqual(['demo']);
+    hub.closeSession(a.id);
+    expect(source.stops).toBe(0);
+  });
+
+  it('Req 1.3: cuando se cierra la última sesión, la fuente se detiene', () => {
+    const { hub, source } = setup();
+    const a = hub.openSession('demo');
+    const b = hub.openSession('demo');
+    hub.closeSession(a.id);
+    hub.closeSession(b.id);
+    expect(source.stops).toBe(1);
+    expect(hub.stats()).toEqual({ sessions: 0, storedEvents: 0, runningSources: [] });
+  });
+
+  it('Req 2.6: sin Fuente CT configurada, pedir "En vivo" abre una sesión en Modo demo', () => {
+    const { hub } = setup();
+    const session = hub.openSession('live');
+    expect(session.mode).toBe('demo');
+    const { messages } = collect(hub, session.id);
+    expect(messages[0]).toEqual({ kind: 'event', event: 'ready', data: { mode: 'demo', liveAvailable: false, sourceStatus: null, lastLiveEventAt: null } });
+  });
+});
+
+describe('cert-radar Requirements 4.2 y 11.6: muestra de Eventos normales', () => {
+  it('Req 4.2 y 11.6: con 500 Eventos por segundo, cada navegador recibe como máximo 10 por segundo', () => {
+    const { hub, source } = setup();
+    const a = collect(hub, hub.openSession('demo').id);
+    const b = collect(hub, hub.openSession('demo').id);
+    for (let second = 0; second < 3; second++) {
+      // 500 por segundo, en tandas de 25 cada 50 ms, como el Modo demo.
+      for (let t = 0; t < 20; t++) {
+        source.emit(25);
+        vi.advanceTimersByTime(50);
+      }
+      expect(a.samples()).toBe((second + 1) * RADAR_SAMPLE_PER_S);
+      expect(b.samples()).toBe((second + 1) * RADAR_SAMPLE_PER_S);
+    }
+  });
+
+  it('Req 4.2: la muestra lleva el resumen del Evento, con el dominio principal sin "*."', () => {
+    const { hub, source } = setup();
+    const { messages } = collect(hub, hub.openSession('demo').id);
+    source.emit(1);
+    const sample = messages.find((m) => m.kind === 'event' && m.event === 'sample');
+    expect(sample).toMatchObject({ data: { primaryDomain: SECRET_DOMAIN, extraCount: 1, issuer: "Let's Encrypt R10" } });
+  });
+
+  it('una sesión sin stream conectado no recibe muestra ni gasta cupo', () => {
+    const { hub, source } = setup();
+    const session = hub.openSession('demo');
+    source.emit(50);
+    const { samples } = collect(hub, session.id);
+    source.emit(5);
+    expect(samples()).toBe(5);
+  });
+});
+
+describe('cert-radar Requirement 4.6: contadores globales', () => {
+  it('Req 4.6 y 11.6: los contadores llegan una vez por segundo y cuentan todos los Eventos, no solo la muestra', () => {
+    const { hub, source } = setup();
+    const a = collect(hub, hub.openSession('demo').id);
+    source.emit(500);
+    vi.advanceTimersByTime(1000);
+    expect(a.messages.filter((m) => m.kind === 'event' && m.event === 'counters')).toHaveLength(1);
+    expect(a.lastCounters()).toEqual({ eventsLast60s: 500, totalSinceOpen: 500, discarded: 0, capacityDroppedSinceOpen: 0, matchesLastMinute: null });
+    expect(a.samples()).toBe(RADAR_SAMPLE_PER_S);
+  });
+
+  it('Req 4.6: "últimos 60 segundos" deja de contar los Eventos viejos, y el total los conserva', () => {
+    const { hub, source } = setup();
+    const a = collect(hub, hub.openSession('demo').id);
+    source.emit(100);
+    vi.advanceTimersByTime(30_000);
+    source.emit(40);
+    vi.advanceTimersByTime(31_000);
+    expect(a.lastCounters()).toMatchObject({ eventsLast60s: 40, totalSinceOpen: 140 });
+  });
+
+  it('Req 4.6: el total cuenta desde que se abrió cada sesión; los últimos 60 s son iguales para todos', () => {
+    const { hub, source } = setup();
+    const a = collect(hub, hub.openSession('demo').id);
+    source.emit(300);
+    const b = collect(hub, hub.openSession('demo').id);
+    source.emit(200);
+    vi.advanceTimersByTime(1000);
+    expect(a.lastCounters()).toMatchObject({ eventsLast60s: 500, totalSinceOpen: 500 });
+    expect(b.lastCounters()).toMatchObject({ eventsLast60s: 500, totalSinceOpen: 200 });
+  });
+
+  it('Req 1.7: los mensajes inválidos se cuentan como descartados', () => {
+    const { hub, source } = setup();
+    const a = collect(hub, hub.openSession('demo').id);
+    source.handlers!.onDiscard();
+    source.handlers!.onDiscard();
+    vi.advanceTimersByTime(1000);
+    expect(a.lastCounters()).toMatchObject({ discarded: 2, totalSinceOpen: 0 });
+  });
+
+  it('latido cada 15 segundos', () => {
+    const { hub } = setup();
+    const a = collect(hub, hub.openSession('demo').id);
+    vi.advanceTimersByTime(45_000);
+    expect(a.messages.filter((m) => m.kind === 'heartbeat')).toHaveLength(3);
+  });
+});
+
+describe('cert-radar Requirements 10.6 y 10.9: memoria y privacidad', () => {
+  it('Req 10.6: el servidor guarda como máximo los últimos 1.000 Eventos', () => {
+    const { hub, source } = setup();
+    hub.openSession('demo');
+    source.emit(RADAR_SERVER_EVENTS - 1);
+    expect(hub.stats().storedEvents).toBe(RADAR_SERVER_EVENTS - 1);
+    source.emit(500);
+    expect(hub.stats().storedEvents).toBe(RADAR_SERVER_EVENTS);
+  });
+
+  it('Req 10.6: un Evento que salió de los últimos 1.000 ya no se encuentra; uno reciente sí', () => {
+    const { hub, source } = setup();
+    const { messages } = collect(hub, hub.openSession('demo').id);
+    source.emit(1);
+    const oldId = (messages.find((m) => m.kind === 'event' && m.event === 'sample') as { data: { id: string } }).data.id;
+    expect(hub.getEvent(oldId)).toBeDefined();
+    source.emit(RADAR_SERVER_EVENTS);
+    expect(hub.getEvent(oldId)).toBeUndefined();
+  });
+
+  it('Req 10.9 y 12.8: al cerrar la sesión no queda nada de ella, y deja de recibir mensajes', () => {
+    const { hub, source } = setup();
+    const session = hub.openSession('demo');
+    const a = collect(hub, session.id);
+    hub.closeSession(session.id);
+    const before = a.messages.length;
+    source.emit(10);
+    vi.advanceTimersByTime(30_000);
+    expect(a.messages).toHaveLength(before);
+    expect(hub.stats().sessions).toBe(0);
+    expect(hub.countersFor(session.id)).toBeNull();
+    expect(hub.attach(session.id, () => {})).toBe(false);
+  });
+
+  it('Req 10.9 y 12.8: los logs solo tienen eventos fijos y cifras, nunca dominios ni identificadores', () => {
+    const { hub, source, logs } = setup();
+    const a = hub.openSession('demo');
+    const b = hub.openSession('demo');
+    collect(hub, a.id);
+    source.emit(50);
+    hub.closeSession(a.id);
+    hub.closeSession(b.id);
+    expect(logs.length).toBeGreaterThan(0);
+    for (const l of logs) {
+      expect(l).toMatch(/^radar_[a-z_]+( [a-z_]+=-?\d+(\.\d+)?)*$/);
+      expect(l).not.toContain(SECRET_DOMAIN);
+      expect(l).not.toContain(a.id);
+    }
+  });
+
+  it('Req 10.9: el logger descarta texto aunque se fuerce el tipo', () => {
+    const fields = { sessions: 2, domain: SECRET_DOMAIN, total: 'paypal' } as unknown as RadarLogFields;
+    expect(formatRadarLog('radar_session_opened', fields)).toBe('radar_session_opened sessions=2');
+    expect(formatRadarLog(SECRET_DOMAIN as RadarLogEvent, {})).toBeNull();
+  });
+});
+
+describe('cert-radar: RadarHub con el Modo demo real', () => {
+  it('Req 2.1 y 4.2: el Modo demo a 20 por segundo llega a la sesión como muestra de 10 por segundo', () => {
+    const lines = Array.from({ length: 30 }, (_, i) => JSON.stringify({ domains: [`n${i}.example`], issuer: 'x', notBefore: null, notAfter: null, log: 'y' }));
+    const hub = new RadarHub({
+      now: () => Date.now(),
+      createSource: () => new DemoSource({ lines, rate: 20, now: () => Date.now() }),
+      log: () => {},
+      liveAvailable: false,
+    });
+    const session = hub.openSession('demo');
+    const a = collect(hub, session.id);
+    // Hasta justo antes del segundo 3: 59 Eventos, 10 de muestra por cada uno de los 3 segundos.
+    vi.advanceTimersByTime(2999);
+    expect(a.samples()).toBe(30);
+    expect(hub.countersFor(session.id)).toMatchObject({ eventsLast60s: 59, totalSinceOpen: 59 });
+    hub.shutdown();
+  });
+
+  it('summarize cuenta los dominios omitidos como adicionales', () => {
+    const event = { id: 'x', receivedAt: '', domains: ['a.example', 'b.example'], domainsOmitted: 50, issuer: 'i', notBefore: null, notAfter: null, logName: null } satisfies RadarEvent;
+    expect(summarize(event).extraCount).toBe(51);
+  });
+});

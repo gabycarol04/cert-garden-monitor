@@ -153,7 +153,7 @@ Si se cambia uno, todo lo demás se ajusta solo:
 
 ## Radar (en construcción)
 
-El Radar (spec `cert-radar`) se construye por tareas. Por ahora solo existen sus piezas de base y el archivo del Modo demo, que todavía no usa ninguna vista ni ruta:
+El Radar (spec `cert-radar`) se construye por tareas. Por ahora existen sus piezas de base, el archivo del Modo demo y el servidor del Radar (`RadarHub`), que todavía no usa ninguna vista ni ruta:
 
 ```mermaid
 flowchart LR
@@ -168,17 +168,35 @@ flowchart LR
 - **`lib/config/radar-limits.ts`:** todos los límites del Radar en un solo lugar, por ejemplo 200 filas en el flujo, 10 Eventos normales por segundo o 1.000 Eventos en memoria. Cuatro se pueden cambiar con una variable de entorno del mismo nombre. Ninguna variable es obligatoria, y si una no es un número entero positivo, se usa el valor por defecto.
 - **`types/radar.ts`:** el formato de los datos que viajarán entre el servidor del Radar y la interfaz.
 - **Regla de ESLint:** como con `lib/checker`, nada de `lib/radar` se puede importar desde los componentes, `lib/client` ni `lib/storage`. Las dos protecciones están en el mismo bloque de `eslint.config.mjs`, y `tests/unit/radar-eslint.test.ts` lo comprueba.
+- **Modo demo y `RadarHub` (solo servidor, todavía sin rutas que los usen):**
+
+  ```mermaid
+  flowchart LR
+    F[("data/radar/demo-events.jsonl")] -->|"se lee una vez"| DS["DemoSource<br/>20 Eventos/s en tandas de 50 ms,<br/>vuelve a empezar al terminar"]
+    DS -->|"Evento"| HUB["RadarHub (uno por proceso)"]
+    DS -->|"línea inválida"| HUB
+    HUB --> ST[("Últimos 1.000 Eventos")]
+    HUB --> CW[("Contadores: 60 s y total")]
+    HUB -->|"muestra ≤ 10/s<br/>contadores cada 1 s<br/>latido cada 15 s"| S1["Sesión 1"]
+    HUB --> S2["Sesión 2"]
+    HUB -. "solo cifras" .-> LOG["log.ts"]
+  ```
+
+  - `lib/radar/source/ct-source.ts` define qué es una fuente de certificados. `demo-source.ts` es la del Modo demo: lee el archivo una sola vez, emite los certificados al ritmo configurado con la hora real del servidor y cuenta como descartadas las líneas inválidas.
+  - `lib/radar/hub.ts` (`RadarHub`) arranca la fuente con la primera sesión y la detiene con la última. Guarda en memoria los últimos 1.000 certificados y los contadores, y manda a cada sesión como máximo 10 certificados por segundo, los contadores cada segundo y un latido cada 15 segundos.
+  - `lib/radar/session.ts` guarda el estado de cada sesión. Al cerrarse, se borra entera.
+  - `lib/radar/log.ts` es el único logger del Radar: solo acepta nombres de eventos fijos y cifras.
 - **Archivo del Modo demo:** `npm run radar:demo-data` ejecuta `scripts/generate-demo-events.ts`, que usa `lib/radar/demo/generate.ts` para escribir `data/radar/demo-events.jsonl`.
 
   ```mermaid
   flowchart LR
     CMD["npm run radar:demo-data"] --> S["scripts/generate-demo-events.ts"]
     S --> G["lib/radar/demo/generate.ts<br/>semilla fija, sin reloj ni red"]
-    G --> F[("data/radar/demo-events.jsonl<br/>1.076 líneas, una por certificado")]
-    F -. "lo leerá el Modo demo (tarea 3)" .-> D["DemoSource"]
+    G --> F[("data/radar/demo-events.jsonl<br/>1.096 líneas, una por certificado")]
+    F -.-> D["DemoSource"]
   ```
 
-  Cada línea es un certificado en JSON: sus dominios, el emisor, las fechas de validez y el log de origen. La hora de recepción no va en el archivo, porque el Modo demo usará la hora real. El archivo trae 1.000 certificados legítimos inventados, 48 imitaciones en `.example` o `.test` (12 por cada señal de la (a) a la (d)), emisiones para `github.com` y `wikipedia.org`, certificados con 1.000 dominios o más, dominios con HTML y 6 líneas con formato inválido. Siempre sale igual, y una prueba comprueba que el archivo guardado está al día.
+  Cada línea es un certificado en JSON: sus dominios, el emisor, las fechas de validez y el log de origen. La hora de recepción no va en el archivo, porque el Modo demo usará la hora real. El archivo trae 1.000 certificados legítimos inventados, 68 imitaciones en `.example` o `.test`, que cubren las 6 señales de sospecha: 12 por cada señal de la (a) a la (d), 10 con la marca contenida sola y 10 con estructura anómala, emisiones para `github.com` y `wikipedia.org`, certificados con 1.000 dominios o más, dominios con HTML y 6 líneas con formato inválido. Siempre sale igual, y una prueba comprueba que el archivo guardado está al día.
 - **Pruebas sin la Fuente CT real:** Vitest y Playwright arrancan con `CT_SOURCE_URL` vacía. Playwright, además, sube el cupo de conexiones por IP, porque abre el Radar muchas veces por minuto.
 
 ## Comando de terminal
@@ -260,4 +278,4 @@ Los resultados de las revisiones no se guardan: viven en memoria mientras la pes
 
 ---
 
-Última actualización: 2026-12-10 — Radar, tarea 2: archivo del Modo demo (`data/radar/demo-events.jsonl`) y su generador (`npm run radar:demo-data`)
+Última actualización: 2026-12-10 — Radar, tarea 3: `DemoSource`, `RadarHub`, sesiones y logger del Radar; el archivo del Modo demo cubre las 6 señales

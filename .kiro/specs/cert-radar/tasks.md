@@ -2,7 +2,7 @@
 
 ## Reglas para todas las tareas
 
-- **Terminar una tarea** significa que pasan `npm run lint` y `npm test`, y también `npm run test:e2e` si la tarea toca la interfaz (`tech.md` regla 6). Las pruebas del jardín (MVP) tienen que seguir pasando sin cambios.
+- **Terminar una tarea** significa que pasan `npm run lint` y `npm test`, también `npm run test:e2e` si la tarea toca la interfaz, y `npm run test:integration` si toca el Verificador del jardín (`tech.md` regla 6). Las pruebas del jardín (MVP) tienen que seguir pasando sin cambios.
 - Cada prueba nueva menciona en su nombre el requisito que verifica, por ejemplo `Req 7.3: puntaje 70 es sospechoso` (`tech.md` regla 5).
 - Las pruebas nunca usan la Fuente CT real (Req 2.5).
 - **Pesos congelados:** ninguna tarea cambia `weights.ts`, las palabras de engaño ni las reglas de las señales sin aprobación de la dueña del proyecto (Req 12.16). Si una prueba de detección falla, la tarea se detiene y reporta los fallos.
@@ -40,15 +40,15 @@
     - hay al menos un Evento de cada tipo.
   - _Requirements: 2.1, 2.3, 1.7, 7.6, 9.7, 12.6_
 
-- [ ] 3. Fuente demo y `RadarHub` (servidor)
-  - [ ] 3.1 `src/lib/radar/source/ct-source.ts` (interfaz y `createSource`, por ahora solo demo) y `demo-source.ts`:
+- [x] 3. Fuente demo y `RadarHub` (servidor)
+  - [x] 3.1 `src/lib/radar/source/ct-source.ts` (interfaz y `createSource`, por ahora solo demo) y `demo-source.ts`:
     - lee el archivo una vez y emite `RADAR_DEMO_RATE` Eventos por segundo, en tandas de 50 ms;
     - vuelve a empezar al terminar;
     - usa como hora de recepción la del servidor;
     - las líneas inválidas cuentan como descartadas.
     - Prueba: `tests/unit/radar-demo-source.test.ts`, con reloj simulado.
     - _Requirements: 2.1, 1.7_
-  - [ ] 3.2 `src/lib/radar/hub.ts`, `session.ts` y `log.ts`:
+  - [x] 3.2 `src/lib/radar/hub.ts`, `session.ts` y `log.ts`:
     - una sola instancia de `RadarHub`, que arranca y detiene la fuente según haya sesiones;
     - lista circular de 1.000 Eventos;
     - muestra de 10 Eventos normales por segundo por sesión;
@@ -407,7 +407,7 @@
     - 11.1, con respuesta en menos de 100 ms en 19 de 20 intentos;
     - 11.2, con 30 minutos a 20 Eventos por segundo;
     - en las tres, `capacityDropped` en 0.
-  - No forman parte de `npm test` ni de `npm run test:e2e`. Si alguna falla, detenerse y reportar las cifras.
+  - No forman parte de `npm test`, `npm run test:integration` ni `npm run test:e2e`. Si alguna falla, detenerse y reportar las cifras.
   - _Requirements: 7.6, 11.1, 11.2, 12.10_
 
 ## Cierre
@@ -432,6 +432,6 @@
   - [ ] 24.5 Revisar que `structure.md` y `tech.md` coinciden con lo construido.
 
 - [ ] 25. Verificación final
-  - [ ] 25.1 `npm run lint`, `npm test`, `npm run test:e2e` y `npm run test:perf` sin errores. El conjunto de validación queda probado o pendiente, según la tarea 12.
+  - [ ] 25.1 `npm run lint`, `npm test`, `npm run test:integration`, `npm run test:e2e` y `npm run test:perf` sin errores. El conjunto de validación queda probado o pendiente, según la tarea 12.
   - [ ] 25.2 Skill `spec-sync` sobre cert-radar y cert-garden-monitor.
   - [ ] 25.3 Revisión manual en el navegador: escritorio, móvil, modo oscuro y solo teclado.

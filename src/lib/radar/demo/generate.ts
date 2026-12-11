@@ -25,6 +25,10 @@ export type DemoKind =
   | 'imitation-b'
   | 'imitation-c'
   | 'imitation-d'
+  /** Marca contenida sola, sin otra señal: vale 50 y solo se marca con el umbral en 50 (Requirement 7.3). */
+  | 'imitation-a-alone'
+  /** Estructura anómala (f), siempre junto con otra señal, porque sola no suma (Requirement 7.1). */
+  | 'imitation-f'
   | 'emission'
   | 'emission-priority'
   | 'large'
@@ -150,6 +154,40 @@ const IMITATIONS_D: [string, string][] = [
   ['microѕoft', 'microsoft'], // ѕ cirílica
 ].map(([label, brand], i) => [domainToASCII(`${label}.${i % 2 === 0 ? 'example' : 'test'}`), brand]);
 
+/**
+ * (a) sola: la marca como palabra separada, sin palabra de engaño ni estructura anómala.
+ * Vale 50, debajo del umbral por defecto (70): se ve como maleza solo si el usuario baja el umbral a 50.
+ */
+const IMITATIONS_A_ALONE: [string, string][] = [
+  ['paypal-mercado.example', 'paypal'],
+  ['apple-jardin.test', 'apple'],
+  ['microsoft-cocina.example', 'microsoft'],
+  ['google-tulip.test', 'google'],
+  ['amazon-bosque.example', 'amazon'],
+  ['netflix-teatro.test', 'netflix'],
+  ['facebook-plaza.example', 'facebook'],
+  ['instagram-flores.test', 'instagram'],
+  ['whatsapp-barrio.example', 'whatsapp'],
+  ['apple.musica-faro.test', 'apple'],
+];
+
+/**
+ * (f) Estructura anómala: 4 o más etiquetas antes del Dominio registrado, o 3 o más guiones en una
+ * etiqueta. Cada una va con otra señal, porque (f) sola no suma (Requirement 7.1).
+ */
+const IMITATIONS_F: [string, string][] = [
+  ['mail.cuenta.seguro.acceso.paypal-verify.test', 'paypal'], // a + e + 4 etiquetas
+  ['web.app.portal.zona.app1e.example', 'apple'], // b + 4 etiquetas
+  ['micr0soft-office-365-online-login.test', 'microsoft'], // b + e + 4 guiones
+  ['gooqle-drive-compartir-archivo-hoy.example', 'google'], // c + 4 guiones
+  ['amazon-envio-gratis-pago-hoy.test', 'amazon'], // a + e + 4 guiones
+  ['netflix-cuenta-suspendida-pago-ahora.example', 'netflix'], // a + e + 4 guiones
+  ['x.y.z.w.faceb0ok.test', 'facebook'], // b + 4 etiquetas
+  [domainToASCII('chat.grupo.web.app.whatsаpp.example'), 'whatsapp'], // d (а cirílica) + 4 etiquetas
+  ['instagram-login-verificar-cuenta.example', 'instagram'], // a + e + 3 guiones
+  ['one.two.three.four.amazkn.test', 'amazon'], // c + 4 etiquetas
+];
+
 /** Emisiones inesperadas para la Lista de ejemplo del MVP (Requirement 2.3). */
 const EMISSIONS: string[][] = [
   ['github.com', 'www.github.com'],
@@ -230,6 +268,8 @@ export function generateDemoEvents(seed = DEMO_SEED): DemoEntry[] {
     ['imitation-b', IMITATIONS_B],
     ['imitation-c', IMITATIONS_C],
     ['imitation-d', IMITATIONS_D],
+    ['imitation-a-alone', IMITATIONS_A_ALONE],
+    ['imitation-f', IMITATIONS_F],
   ];
   for (const [kind, list] of imitations) {
     for (const [domain, brand] of list) {
