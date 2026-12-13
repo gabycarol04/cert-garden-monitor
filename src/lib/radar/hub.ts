@@ -4,10 +4,12 @@ import {
   RADAR_COUNTER_WINDOW_S,
   RADAR_HEARTBEAT_MS,
   RADAR_SERVER_EVENTS,
+  RADAR_STREAM_ATTACH_MS,
   readRadarEnvLimits,
 } from '@/lib/config/radar-limits';
 import type { Counters, EventSummary, RadarEvent, RadarMode } from '@/types/radar';
 import { createRadarLogger, type RadarLogger } from './log';
+import { secretsMatch } from './session-cookie';
 import { RadarSession, type RadarSink } from './session';
 import type { CtSource, SourceKind } from './source/ct-source';
 import { DemoSource, loadDemoLines } from './source/demo-source';
@@ -98,24 +100,46 @@ export class RadarHub {
 
   constructor(private readonly deps: RadarHubDeps) {}
 
-  /** Abre una Conexión del Radar. La validación de las listas y los máximos llegan en las tareas 4 y 20. */
-  openSession(requested: RadarMode): RadarSession {
+  get liveAvailable(): boolean {
+    return this.deps.liveAvailable;
+  }
+
+  /**
+   * Abre una Conexión del Radar. Si no se le conecta un stream en 10 s, se descarta.
+   * Los máximos llegan en la tarea 20.
+   */
+  openSession(requested: RadarMode, secret = ''): RadarSession {
     const mode: RadarMode = requested === 'live' && this.deps.liveAvailable ? 'live' : 'demo';
     const kind = sourceKindOf(mode);
     const counters = this.countersOf(kind);
-    const session = new RadarSession(randomUUID(), mode, counters.total, counters.capacityDropped);
+    const session = new RadarSession(randomUUID(), mode, secret, counters.total, counters.capacityDropped);
     this.sessions.set(session.id, session);
+    session.attachTimer = setTimeout(() => {
+      if (!session.everAttached) this.closeSession(session.id);
+    }, RADAR_STREAM_ATTACH_MS);
     this.subscribe(kind, session.id);
     this.startTimers();
     this.deps.log('radar_session_opened', { sessions: this.sessions.size });
     return session;
   }
 
-  /** Conecta el stream de una sesión y le manda `ready`. Devuelve false si la sesión no existe. */
-  attach(sessionId: string, sink: RadarSink): boolean {
+  /** La sesión, solo si el secreto coincide. Si no, null: igual que si no existiera. */
+  authorize(sessionId: string, secrets: readonly string[]): RadarSession | null {
     const session = this.sessions.get(sessionId);
-    if (!session) return false;
-    session.attach(sink);
+    if (!session || session.secret === '') return null;
+    return secrets.some((s) => secretsMatch(session.secret, s)) ? session : null;
+  }
+
+  /**
+   * Conecta el stream de una sesión y le manda `ready`. Devuelve false si la sesión no existe o ya
+   * tiene un stream. `onEnd` se llama cuando el servidor cierra la sesión.
+   */
+  attach(sessionId: string, sink: RadarSink, onEnd?: () => void): boolean {
+    const session = this.sessions.get(sessionId);
+    if (!session || session.attached) return false;
+    session.attach(sink, onEnd);
+    if (session.attachTimer) clearTimeout(session.attachTimer);
+    session.attachTimer = null;
     session.send('ready', { mode: session.mode, liveAvailable: this.deps.liveAvailable, sourceStatus: null, lastLiveEventAt: null });
     return true;
   }
@@ -124,8 +148,8 @@ export class RadarHub {
   closeSession(sessionId: string): void {
     const session = this.sessions.get(sessionId);
     if (!session) return;
-    session.detach();
     this.sessions.delete(sessionId);
+    session.end();
     this.unsubscribe(sourceKindOf(session.mode), sessionId);
     if (this.sessions.size === 0) this.stopTimers();
     this.deps.log('radar_session_closed', { sessions: this.sessions.size });

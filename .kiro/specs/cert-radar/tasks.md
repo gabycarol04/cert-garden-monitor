@@ -63,11 +63,11 @@
       - los logs capturados no contienen marcas ni dominios.
     - _Requirements: 4.2, 4.6, 10.6, 10.7, 10.9, 11.6, 12.8 (listas)_
 
-- [ ] 4. Sesiones, cookie y stream SSE
-  - [ ] 4.1 `src/lib/radar-shared/initial-mode.ts` (`initialMode`) y `src/lib/radar/session-cookie.ts`.
+- [x] 4. Sesiones, cookie y stream SSE
+  - [x] 4.1 `src/lib/radar-shared/initial-mode.ts` (`initialMode`) y `src/lib/radar/session-cookie.ts`.
     - Pruebas: `tests/unit/radar-mode.test.ts` (las cuatro filas de "Elección del modo") y `tests/unit/radar-cookie.test.ts`.
     - _Requirements: 2.9, 10.9_
-  - [ ] 4.2 Rutas:
+  - [x] 4.2 Rutas:
     - `POST /api/radar/session`: valida el cuerpo, responde 413 con más de 384 KB, y devuelve 201 con `sessionId`, `mode` y `liveAvailable`, más la cookie;
     - `DELETE /api/radar/session/[id]`;
     - `POST /api/radar/session/[id]/ping`: renueva la cookie;
@@ -82,7 +82,7 @@
       - el secreto nunca aparece en una URL ni en un cuerpo de respuesta.
     - _Requirements: 1.8, 2.6, 10.9, 10.15, 11.6_
 
-- [ ] 5. Cliente del Radar en el navegador
+- [x] 5. Cliente del Radar en el navegador
   - `src/lib/client/radar-client.ts` y `components/radar/RadarProvider.tsx`:
     - crea la sesión y abre el `EventSource`;
     - el ping lo dispara la llegada de `counters` cada 20 s, con un `setInterval` de respaldo;
@@ -92,22 +92,22 @@
   - Prueba: `tests/unit/radar-client.test.ts`, con `EventSource` y `fetch` simulados y reloj simulado: secuencia de esperas, ping cada 20 s con los mensajes y `DELETE` en `pagehide`.
   - _Requirements: 1.9, 10.14 (lado del navegador)_
 
-- [ ] 6. Vista Radar en el menú, en Modo demo
-  - [ ] 6.1 Cambios en el jardín:
+- [x] 6. Vista Radar en el menú, en Modo demo
+  - [x] 6.1 Cambios en el jardín:
     - `views.ts` con la entrada `/radar` y `titleKey`;
     - `TopBar` usa el título "Radar del jardín";
     - bloque `radar`, `nav.radar` y `nav.radarTitle` en `es.ts` y `en.ts`;
     - `requirements.md` del MVP (2.7, 3.7 y 14);
-    - una prueba nueva en `tests/e2e/app.spec.ts` con el orden de las 5 opciones del menú.
+    - una prueba del orden de las 5 opciones del menú (quedó en `tests/e2e/radar.spec.ts`, junto con las demás del Radar).
     - _Requirements: 3.1, 3.3, 13.1, 15.1, 15.2_
-  - [ ] 6.2 `src/app/radar/page.tsx`, `RadarView`, `RadarNotices`, `ConnectionStatus` y `src/lib/storage/radar-store.ts`:
+  - [x] 6.2 `src/app/radar/page.tsx`, `RadarView`, `RadarNotices`, `ConnectionStatus` y `src/lib/storage/radar-store.ts`:
     - el orden de arriba hacia abajo del 3.2;
     - el aviso de uso responsable;
     - el aviso de una línea del Modo demo, con cómo configurar `CT_SOURCE_URL`;
     - la etiqueta "Invernadero (modo demo)", con la hora del último Evento real si lo hubo;
     - la explicación de la primera visita, que se puede cerrar y se recuerda en `cgm.radar.introDismissed`.
     - _Requirements: 1.5, 2.2, 2.6, 3.2, 3.4, 10.4, 15.9 (aviso)_
-  - [ ] 6.3 `EventFeed` y `EventRow`:
+  - [x] 6.3 `EventFeed` y `EventRow`:
     - cada fila con hora local `HH:MM:SS`, dominio principal, "+N" y emisor;
     - filas nuevas arriba, como máximo 200;
     - "Pausar" y "Reanudar", y pausa mientras el cursor está encima;
@@ -115,13 +115,13 @@
     - todo como texto;
     - navegación con ↑ y ↓.
     - _Requirements: 4.1, 4.3, 4.4, 4.5, 4.10, 10.3, 11.3_
-  - [ ] 6.4 `RadarCounters`, `SeedStrip` y `MetaphorTerm`:
+  - [x] 6.4 `RadarCounters`, `SeedStrip` y `MetaphorTerm`:
     - contadores de semillas con los nombres de la metáfora;
     - franja decorativa oculta para lectores de pantalla y quieta con movimiento reducido;
     - tooltip en cada término, con el cursor y con el teclado;
     - mismo estilo que las plantas, ancho completo, móvil y modo oscuro.
     - _Requirements: 4.6, 11.5, 13.5, 15.3–15.7_
-  - [ ] 6.5 Pruebas end-to-end, en `tests/e2e/radar.spec.ts` (parte 1):
+  - [x] 6.5 Pruebas end-to-end, en `tests/e2e/radar.spec.ts` (parte 1):
     - el menú, la URL y el título;
     - el menú colapsado y en móvil;
     - los avisos y la etiqueta del Modo demo;
@@ -134,7 +134,7 @@
     - movimiento reducido;
     - tooltips con el teclado.
     - _Requirements: 3.1–3.4, 4.3–4.5, 10.3, 12.5 (pausa), 12.6, 13.1, 15.3, 15.5_
-  - [ ] 6.6 Actualizar `docs/arquitectura.md` con el Radar (vista, rutas, `RadarHub`, SSE y cookie).
+  - [x] 6.6 Actualizar `docs/arquitectura.md` con el Radar (vista, rutas, `RadarHub`, SSE y cookie).
   - **Entrega 1, cómo comprobarla:** `npm run dev`, abrir `http://localhost:3000/radar` (o "Radar" en el menú) y ver "Radar del jardín", la etiqueta "Invernadero (modo demo)", semillas que llegan y el botón "Pausar".
 
 ## Fase 2: malezas imitadoras
@@ -152,7 +152,7 @@
     - Dominio registrado con la sección privada de la lista;
     - etiquetas, palabras, forma canónica y esqueleto IDN.
     - _Requirements: 7.1, 7.2d, 7.6, 7.9_
-  - [ ] 7.3 `signals.ts`, `weights.ts` (pesos congelados) y `score.ts`:
+  - [ ] 7.3 `signals.ts`, `weights.ts` (pesos congelados) y `score.ts`. La señal (f) usa `detect/structure.ts`, que ya existe con su prueba `radar-structure.test.ts`:
     - Dominio oficial da 0;
     - suma con tope de 100;
     - (e) y (f) solo junto con alguna de (a) a (d);

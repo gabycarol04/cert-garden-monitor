@@ -1,0 +1,126 @@
+'use client';
+import { Pause, Play } from 'lucide-react';
+import { useState, type KeyboardEvent } from 'react';
+import { formatClock } from '@/lib/client/radar-feed';
+import type { EventSummary } from '@/types/radar';
+import { DomainName } from '../DomainName';
+import { useI18n } from '../I18nProvider';
+import { useRadar } from './RadarProvider';
+
+type PauseReason = 'button' | 'hover' | 'focus';
+
+/** Una fila del flujo: hora local, dominio principal, dominios adicionales y emisor (Requirement 4.1). */
+function EventRow({ event, active, onFocus }: { event: EventSummary; active: boolean; onFocus: () => void }) {
+  const { t, locale } = useI18n();
+  const f = t.radar.feed;
+  return (
+    <li
+      tabIndex={active ? 0 : -1}
+      onFocus={onFocus}
+      data-event-id={event.id}
+      className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 px-4 py-2.5 outline-none focus-visible:bg-emerald-50 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-inset sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,16rem)] dark:focus-visible:bg-emerald-950/40"
+    >
+      <time dateTime={event.receivedAt} className="font-mono text-sm text-stone-600 tabular-nums dark:text-stone-400">
+        {formatClock(event.receivedAt, locale)}
+      </time>
+      <span className="min-w-0">
+        {/* Requirement 10.3: todo el contenido del Evento se muestra como texto. */}
+        <DomainName domain={event.primaryDomain} className="font-medium" />
+        {event.extraCount > 0 && (
+          <span className="ml-2 text-sm text-stone-600 dark:text-stone-400" aria-label={f.moreLabel(event.extraCount)}>
+            {f.more(event.extraCount)}
+          </span>
+        )}
+      </span>
+      <span className="col-start-2 truncate text-sm text-stone-600 sm:col-start-auto dark:text-stone-400" title={event.issuer}>
+        <span className="sr-only">{f.issuer} </span>
+        {event.issuer}
+      </span>
+    </li>
+  );
+}
+
+/**
+ * Flujo de certificados (cert-radar, Requirements 4.1 a 4.5, 4.10 y 11.3). Las filas nuevas van
+ * arriba. Mientras está en pausa, por el botón, por el cursor encima o por el foco del teclado, se
+ * muestra una foto fija; los contadores siguen actualizándose. No tiene animaciones de
+ * desplazamiento, así que cumple también con el movimiento reducido.
+ */
+export function EventFeed() {
+  const { t } = useI18n();
+  const { rows } = useRadar();
+  const f = t.radar.feed;
+  const [reasons, setReasons] = useState<ReadonlySet<PauseReason>>(new Set());
+  const [frozen, setFrozen] = useState<EventSummary[] | null>(null);
+  const [active, setActive] = useState(0);
+
+  const setReason = (reason: PauseReason, on: boolean) => {
+    const next = new Set(reasons);
+    if (on) next.add(reason);
+    else next.delete(reason);
+    if (reasons.size === 0 && next.size > 0) setFrozen(rows);
+    if (reasons.size > 0 && next.size === 0) setFrozen(null);
+    setReasons(next);
+  };
+
+  const shown = frozen ?? rows;
+  const manual = reasons.has('button');
+  const activeIndex = Math.min(active, Math.max(0, shown.length - 1));
+
+  const onKeyDown = (e: KeyboardEvent<HTMLOListElement>) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const next = Math.max(0, Math.min(shown.length - 1, activeIndex + (e.key === 'ArrowDown' ? 1 : -1)));
+    setActive(next);
+    e.currentTarget.querySelectorAll<HTMLElement>(':scope > li')[next]?.focus();
+  };
+
+  return (
+    <section aria-labelledby="radar-feed" className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="radar-feed" className="text-lg font-semibold">
+          {f.label}
+        </h2>
+        <div className="flex items-center gap-3">
+          {reasons.size > 0 && (
+            <span className="text-sm text-stone-600 dark:text-stone-400" data-testid="feed-paused">
+              {f.paused}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => setReason('button', !manual)}
+            aria-pressed={manual}
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-stone-300 bg-white px-4 font-medium hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-900 dark:hover:bg-stone-800"
+          >
+            {manual ? <Play className="size-4" aria-hidden="true" /> : <Pause className="size-4" aria-hidden="true" />}
+            {manual ? f.resume : f.pause}
+          </button>
+        </div>
+      </div>
+      <p id="radar-feed-hint" className="sr-only">
+        {f.keyboardHint}
+      </p>
+      {shown.length === 0 ? (
+        <p className="rounded-2xl border border-dashed border-stone-300 p-6 text-center text-stone-600 dark:border-stone-700 dark:text-stone-400">
+          {f.empty}
+        </p>
+      ) : (
+        <ol
+          aria-label={f.label}
+          aria-describedby="radar-feed-hint"
+          onKeyDown={onKeyDown}
+          onPointerEnter={(e) => e.pointerType === 'mouse' && setReason('hover', true)}
+          onPointerLeave={(e) => e.pointerType === 'mouse' && setReason('hover', false)}
+          onFocus={() => !reasons.has('focus') && setReason('focus', true)}
+          onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setReason('focus', false)}
+          className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white dark:divide-stone-800 dark:border-stone-800 dark:bg-stone-900"
+        >
+          {shown.map((event, i) => (
+            <EventRow key={event.id} event={event} active={i === activeIndex} onFocus={() => setActive(i)} />
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}

@@ -33,7 +33,7 @@ function Shell({ children }: { children: ReactNode }) {
 
   // Título de la pestaña en el idioma elegido (Requirement 13.2).
   const view = VIEWS.find((v) => v.href === pathname);
-  const title = view ? `${t.nav[view.labelKey]} · ${t.appName}` : t.appName;
+  const title = view ? `${t.nav[view.titleKey ?? view.labelKey]} · ${t.appName}` : t.appName;
   useEffect(() => {
     document.title = title;
   }, [title]);

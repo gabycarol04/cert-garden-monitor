@@ -11,7 +11,7 @@ export interface LocalStore<T> {
   subscribe(listener: () => void): () => void;
 }
 
-function createLocalStore<T>(key: string, fallback: T, parse: (raw: string) => T): LocalStore<T> {
+export function createLocalStore<T>(key: string, fallback: T, parse: (raw: string) => T): LocalStore<T> {
   const listeners = new Set<() => void>();
   let lastRaw: string | null = null;
   let lastValue: T = fallback;

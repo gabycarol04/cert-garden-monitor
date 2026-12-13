@@ -52,7 +52,7 @@ Solo se consulta información pública: el certificado que cualquier servidor HT
 4. WHEN el usuario presiona el botón de expandir THEN la Interfaz web SHALL volver a mostrar el menú completo.
 5. WHEN el usuario recarga la página THEN la Interfaz web SHALL recordar si el menú estaba colapsado o expandido.
 6. WHEN la pantalla mide menos de 768 px THEN la Interfaz web SHALL ocultar el menú y mostrar un botón de menú que lo abra como panel superpuesto; al elegir una opción el panel SHALL cerrarse.
-7. WHEN el usuario elige una opción del menú THEN la Interfaz web SHALL resaltar la opción activa y SHALL cambiar la URL (`/jardin`, `/lista`, `/dominios` o `/guia`), para que cada vista se pueda abrir con un enlace directo.
+7. WHEN el usuario elige una opción del menú THEN la Interfaz web SHALL resaltar la opción activa y SHALL cambiar la URL (`/jardin`, `/lista`, `/dominios`, `/radar` o `/guia`; `/radar` lo agrega la spec `cert-radar`), para que cada vista se pueda abrir con un enlace directo.
 8. WHEN el usuario navega con teclado THEN todas las opciones del menú y el botón de colapsar SHALL ser accesibles con Tab y Enter.
 9. WHEN se muestra el botón de colapsar o expandir THEN la Interfaz web SHALL mostrarlo solo con un ícono (sin texto), con un nombre accesible para lectores de pantalla y un tooltip que diga "Colapsar menú" o "Expandir menú".
 10. WHEN se muestra el menú THEN ningún otro elemento de la pantalla SHALL taparlo ni superponerse a sus botones.
@@ -69,7 +69,7 @@ Solo se consulta información pública: el certificado que cualquier servidor HT
 4. WHEN el usuario elige "Mis dominios" en el menú THEN la Interfaz web SHALL mostrar la pantalla de gestión de dominios descrita en el Requirement 4.
 5. WHEN el usuario cambia de vista THEN la Interfaz web SHALL mostrar los mismos datos de la última revisión, sin volver a consultar los certificados.
 6. WHERE se agregue la Fase 2 THEN el menú SHALL poder incorporar nuevas vistas (como "Radar") sin cambiar la estructura de las existentes.
-7. WHEN el usuario elige "Guía" en el menú THEN la Interfaz web SHALL mostrar la guía de estados descrita en el Requirement 14. El menú SHALL mostrar las opciones en este orden: "Jardín", "Lista", "Mis dominios" y "Guía".
+7. WHEN el usuario elige "Guía" en el menú THEN la Interfaz web SHALL mostrar la guía de estados descrita en el Requirement 14. El menú SHALL mostrar las opciones en este orden: "Jardín", "Lista", "Mis dominios", "Radar" y "Guía" ("Radar" lo agrega la spec `cert-radar`, Requirement 3.1).
 
 ### Requirement 4: Gestión de la lista de dominios
 
@@ -171,7 +171,7 @@ Solo se consulta información pública: el certificado que cualquier servidor HT
 #### Acceptance Criteria
 
 1. WHEN se ejecuta la suite de pruebas THEN el Sistema SHALL incluir pruebas unitarias para cada umbral del Requirement 7, incluidos los valores límite (30, 8 y 7 días) y el paso de `SECA` a `PODRIDA` (un certificado que vence en 1 segundo frente a uno que venció hace 1 segundo).
-2. WHEN se ejecuta la suite de pruebas THEN el Sistema SHALL incluir pruebas de integración contra `expired.badssl.com`, `self-signed.badssl.com` y `wrong.host.badssl.com`.
+2. WHEN se ejecutan las pruebas de integración (`npm run test:integration`, aparte de `npm test` porque necesitan internet) THEN el Sistema SHALL incluir pruebas contra `expired.badssl.com`, `self-signed.badssl.com` y `wrong.host.badssl.com`.
 3. WHEN se prueba la lógica de fechas THEN las pruebas SHALL usar un reloj simulado, para no depender de la fecha real.
 4. WHEN se prueba la API THEN las pruebas SHALL verificar que se rechazan las direcciones IP privadas del Requirement 9.
 5. WHEN se prueba la Interfaz web THEN las pruebas SHALL cubrir colapsar y expandir el menú, cambiar de vista y agregar y quitar dominios.
@@ -222,6 +222,7 @@ Solo se consulta información pública: el certificado que cualquier servidor HT
 3. WHEN se muestra la guía THEN la Interfaz web SHALL incluir un jardín de muestra con datos simulados, claramente marcado como ejemplo, donde aparezca al menos una planta de cada estado.
 4. WHEN el usuario ya agregó dominios propios THEN la guía SHALL seguir disponible en el menú y SHALL mostrar el mismo contenido.
 5. WHEN se muestra la Lista de ejemplo THEN la Interfaz web SHALL incluir al menos un dominio que produzca el estado Error, y SHALL incluir un enlace a la guía para ver todos los estados.
+6. WHEN se muestra la guía THEN SHALL incluir, después del jardín de muestra, la sección "Radar del jardín" que define el Requirement 3.5 de la spec `cert-radar`. Las secciones anteriores de la guía SHALL conservar su orden.
 
 ### Requirement 15: Diseño de las plantas y del contenido
 

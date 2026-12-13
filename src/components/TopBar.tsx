@@ -28,7 +28,7 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
         >
           <Menu className="size-5" aria-hidden="true" />
         </button>
-        <h1 className="text-xl font-semibold">{view ? t.nav[view.labelKey] : ''}</h1>
+        <h1 className="text-xl font-semibold">{view ? t.nav[view.titleKey ?? view.labelKey] : ''}</h1>
       </div>
       <div className="flex flex-wrap items-center gap-2 sm:gap-3">
         {/* Requirement 8.4 */}

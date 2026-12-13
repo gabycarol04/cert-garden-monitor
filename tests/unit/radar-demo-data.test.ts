@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { EXAMPLE_DOMAINS } from '@/lib/domains/parse';
+import { hasAnomalousStructure as structureOf } from '@/lib/radar/detect/structure';
 import { DEMO_EMISSION_DOMAINS, generateDemoEvents, renderDemoFile, type DemoEntry, type DemoKind } from '@/lib/radar/demo/generate';
 
 const FILE = path.resolve(import.meta.dirname, '..', '..', 'data', 'radar', 'demo-events.jsonl');
@@ -16,7 +17,8 @@ const DECEPTION = ['login', 'secure', 'seguro', 'verify', 'verificar', 'account'
 /** Requirement 7.2f, con un Dominio registrado de dos etiquetas (`algo.example` o `algo.test`). */
 function hasAnomalousStructure(domain: string): boolean {
   const labels = domain.split('.');
-  return labels.length - 2 >= 4 || labels.some((l) => (l.match(/-/g) ?? []).length >= 3);
+  const { manyLabels, manyHyphens } = structureOf(labels.slice(0, -2), labels.slice(-2));
+  return manyLabels || manyHyphens;
 }
 
 /** Formato válido de una línea: lo mismo que exigirá el Modo demo (Requirement 1.7). */

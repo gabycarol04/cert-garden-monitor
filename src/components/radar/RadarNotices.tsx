@@ -1,0 +1,90 @@
+'use client';
+import Link from 'next/link';
+import { AlertTriangle, Info, X } from 'lucide-react';
+import { useSyncExternalStore } from 'react';
+import { introDismissedStore } from '@/lib/storage/radar-store';
+import { useI18n } from '../I18nProvider';
+import { MetaphorTerm } from './MetaphorTerm';
+import { useRadar } from './RadarProvider';
+
+const box = 'rounded-2xl border p-4';
+
+/** Aviso de uso responsable, siempre visible y con el término técnico (Requirements 10.4 y 15.9). */
+export function ResponsibleNotice() {
+  const { t } = useI18n();
+  return (
+    <p className={`${box} flex items-start gap-3 border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100`}>
+      <AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+      <span>{t.radar.responsible}</span>
+    </p>
+  );
+}
+
+/** Aviso de una línea del Modo demo cuando no hay Fuente CT configurada (Requirement 2.6). */
+export function DemoNotice() {
+  const { t } = useI18n();
+  const { connection } = useRadar();
+  if (connection.mode !== 'demo' || connection.liveAvailable) return null;
+  return (
+    <p className={`${box} flex items-start gap-3 border-sky-200 bg-sky-50 text-sky-950 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-100`}>
+      <Info className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+      <span>{t.radar.demoNotice}</span>
+    </p>
+  );
+}
+
+/** Explicación de la primera visita, que se cierra y no vuelve a aparecer (Requirement 3.4). */
+export function IntroNotice() {
+  const { t } = useI18n();
+  const dismissed = useSyncExternalStore(introDismissedStore.subscribe, introDismissedStore.get, introDismissedStore.getServer);
+  if (dismissed) return null;
+  const { intro, terms } = t.radar;
+  return (
+    <section aria-labelledby="radar-intro" className={`${box} border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900`}>
+      <h2 id="radar-intro" className="mb-2 font-semibold">
+        {intro.title}
+      </h2>
+      <p className="text-stone-700 dark:text-stone-300">{intro.body}</p>
+      <p className="mt-3 font-medium">{intro.colorsTitle}</p>
+      <ul className="mt-1 flex flex-col gap-1 text-stone-700 dark:text-stone-300">
+        <li>
+          <MetaphorTerm help={terms.seedHelp}>{terms.seed}</MetaphorTerm>, {intro.seed}
+        </li>
+        <li>
+          <MetaphorTerm help={terms.weedHelp}>{terms.weed}</MetaphorTerm>, {intro.weed}
+        </li>
+        <li>
+          <MetaphorTerm help={terms.sproutHelp}>{terms.sprout}</MetaphorTerm>, {intro.sprout}
+        </li>
+      </ul>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={() => introDismissedStore.set(true)}
+          className="rounded-lg bg-emerald-700 px-4 py-2 font-medium text-white hover:bg-emerald-800"
+        >
+          {intro.close}
+        </button>
+        <Link href="/guia" className="font-medium text-emerald-800 underline underline-offset-4 dark:text-emerald-300">
+          {intro.guide}
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+/** Aviso al volver de un corte: los Hallazgos de ese intervalo no se recuperan (Requirement 1.9). */
+export function RecoveredNotice() {
+  const { t } = useI18n();
+  const { connection, dismissRecovered } = useRadar();
+  if (!connection.recoveredFromLoss) return null;
+  return (
+    <p role="status" className={`${box} flex items-start gap-3 border-stone-300 bg-stone-100 dark:border-stone-700 dark:bg-stone-800`}>
+      <Info className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+      <span className="flex-1">{t.radar.lostFindings}</span>
+      <button type="button" onClick={dismissRecovered} aria-label={t.radar.dismiss} className="rounded p-1 hover:bg-stone-200 dark:hover:bg-stone-700">
+        <X className="size-4" aria-hidden="true" />
+      </button>
+    </p>
+  );
+}

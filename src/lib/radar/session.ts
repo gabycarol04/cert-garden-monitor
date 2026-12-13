@@ -16,12 +16,18 @@ export type RadarSink = (message: RadarOutgoing) => void;
  */
 export class RadarSession {
   private sink: RadarSink | null = null;
+  private onEnd: (() => void) | null = null;
   private sampleSecond = -1;
   private sampleSent = 0;
+  /** Si alguna vez tuvo un stream conectado (para descartarla si no lo tiene a los 10 s). */
+  everAttached = false;
+  attachTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     readonly id: string,
     readonly mode: RadarMode,
+    /** Secreto de la cookie; solo vive aquí, en memoria (sección "Cookie de sesión"). */
+    readonly secret: string,
     /** Totales de la fuente al abrir la sesión, para contar desde ese momento (Requirement 4.6). */
     readonly totalAtOpen: number,
     readonly capacityDroppedAtOpen: number,
@@ -31,12 +37,21 @@ export class RadarSession {
     return this.sink !== null;
   }
 
-  attach(sink: RadarSink): void {
+  /** Conecta el stream. `onEnd` se llama si el servidor cierra la sesión, para cerrar el stream. */
+  attach(sink: RadarSink, onEnd?: () => void): void {
     this.sink = sink;
+    this.onEnd = onEnd ?? null;
+    this.everAttached = true;
   }
 
-  detach(): void {
+  /** Desconecta el stream y le avisa que la sesión terminó. */
+  end(): void {
+    const onEnd = this.onEnd;
     this.sink = null;
+    this.onEnd = null;
+    if (this.attachTimer) clearTimeout(this.attachTimer);
+    this.attachTimer = null;
+    onEnd?.();
   }
 
   send<K extends RadarSseEventName>(event: K, data: RadarSseMessages[K]): void {

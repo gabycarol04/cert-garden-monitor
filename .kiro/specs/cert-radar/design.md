@@ -61,11 +61,14 @@ Siguen `structure.md`: código en inglés, componentes en `PascalCase.tsx` y el 
 | `src/lib/radar/detect/prepare.ts` | Trabajo común por Evento: normalización, Dominio registrado, palabras y formas canónicas | 7.1, 7.6, 7.9 |
 | `src/lib/radar/detect/signals.ts` | Las señales a–f, cada una como una función pura | 7.2 |
 | `src/lib/radar/detect/score.ts` | Suma, tope, regla de Dominios oficiales, empate y umbral | 7.1, 7.3, 7.4, 7.8 |
+| `src/lib/radar/detect/structure.ts` | Señal (f): etiquetas y guiones, con los guiones de punycode contados sobre el nombre traducido | 7.2f |
 | `src/lib/radar/detect/weights.ts` | La tabla de pesos | 7.2 |
 | `src/lib/radar/detect/emission.ts` | Emisiones inesperadas y regla de prioridad | 8.1, 8.7 |
 | `src/lib/radar/detect/confusables.ts` | Tabla de caracteres que se confunden con letras latinas | 7.2d |
 | `src/lib/radar/log.ts` | El único logger del Radar: escribe solo cifras agregadas | 10.9 |
 | `src/app/api/radar/session/route.ts` | `POST`: crea una sesión y pone su cookie | 10.9–10.12, 10.16, 10.18 |
+| `src/lib/radar/api.ts` | La lógica de las rutas de sesión (crear, ping, `DELETE` y stream SSE), con el `RadarHub` como parámetro para probarla sin Next.js, igual que `lib/checker/handle-request.ts` del MVP | 1.8, 10.9, 10.14, 10.15 |
+| `src/lib/radar/validate.ts` | Forma y límites del cuerpo de las peticiones. La normalización de marcas llega en la tarea 7 y la de Mi lista en la 13 | 10.10 |
 | `src/app/api/radar/session/[id]/route.ts` | `PUT`: actualiza listas o umbral. `DELETE`: cierra la sesión | 10.9 |
 | `src/app/api/radar/session/[id]/search/route.ts` | `PUT`: cambia o borra la búsqueda | 5.1, 5.10 |
 | `src/app/api/radar/session/[id]/event/[eventId]/route.ts` | `GET`: devuelve el Evento completo para el detalle, o 410 si ya salió de memoria | 9.1 |
@@ -231,7 +234,7 @@ sequenceDiagram
   - `Path` hace que cada pestaña tenga su propia cookie: el navegador solo manda la de la ruta de esa sesión, así que dos pestañas no se pisan aunque la cookie se llame igual.
   - `HttpOnly` impide que el JavaScript de la página la lea.
   - `SameSite=Strict` impide que otro sitio use la sesión.
-- **Cómo se pone:** con `(await cookies()).set(...)` en los Route Handlers de `POST` y de `replace`, antes de responder. La documentación de Next.js (`api-reference/functions/cookies.md`) aclara que una cookie no se puede poner después de que empieza un stream, así que el stream SSE nunca la toca.
+- **Cómo se pone:** con la cabecera `Set-Cookie` de la respuesta (`session-cookie.ts`), en los Route Handlers de `POST`, `ping` y `replace`. Es lo mismo que hace `(await cookies()).set(...)`, pero se puede probar sin Next.js. La documentación de Next.js (`api-reference/functions/cookies.md`) aclara que una cookie no se puede poner después de que empieza un stream, así que el stream SSE nunca la toca.
 - **Renovación:** cada ping (20 s) vuelve a poner la cookie con `Max-Age=120`. Si la pestaña se cierra, la cookie vence sola a los 2 minutos. El `DELETE` y el `replace` la borran con `Max-Age=0`.
 - **Local:** Chrome, Edge y Firefox aceptan cookies `Secure` en `http://localhost`, porque lo tratan como origen seguro. Las pruebas de Playwright usan Chromium. **Riesgo a comprobar en la tarea:** Safari puede rechazar cookies `Secure` en `http://localhost`. Si pasa, el Radar en local no funcionaría en Safari, y queda anotado como limitación conocida. En AWS se sirve por HTTPS y no aplica.
 - **Logs:** el secreto nunca se escribe en logs. `log.ts` no acepta texto libre (sección "Seguridad y privacidad").
@@ -287,7 +290,7 @@ El texto está en los dos idiomas. Si la petición del detalle falla por la red,
   - `X-Accel-Buffering: no`, como recomienda `guides/streaming.md`
   - `Connection: keep-alive`
 
-  `no-transform` evita que la compresión acumule el stream antes de enviarlo. En la tarea del stream hay que comprobar que Next.js no lo comprime ni lo acumula.
+  `no-transform` evita que la compresión acumule el stream antes de enviarlo. **Comprobado en la tarea 4** con `next build` y `next start`: pidiendo `gzip, deflate, br`, la respuesta sale sin `Content-Encoding`, y los contadores llegan uno por segundo, no todos juntos al final. El stream empieza con un comentario de relleno de 2 KB, porque Safari no muestra nada hasta recibir 1.024 bytes (`guides/streaming.md`). Un segundo stream para la misma sesión responde 409.
 - **Desarrollo local:** HTTP/1.1 permite como máximo 6 conexiones por origen, y cada pestaña con el Radar abierto usa una. En AWS, el ALB sirve HTTP/2 y ese límite no aplica.
 
 ### Reconexión del navegador (Req 1.9)
@@ -408,7 +411,7 @@ Las sesiones se agrupan por la huella de su configuración: un hash de las marca
    | c. Error tipográfico | La marca tiene 5 o más caracteres y alguna etiqueta o palabra está a una distancia Damerau-Levenshtein de exactamente 1. **No suma si esa misma etiqueta o palabra ya cumple (a) para la misma marca** (`apples`) | **70** si la marca tiene 6 o más caracteres; **60** si tiene 5 (opción D) |
    | d. IDN | Una etiqueta `xn--` cuyo esqueleto, o una de sus palabras, es igual a la marca o está a una distancia de 1 | **85** |
    | e. Palabras de engaño | Aparece como palabra alguna de: `login`, `secure`, `seguro`, `verify`, `verificar`, `account`, `cuenta`, `update`, `soporte`, `support`, `wallet`, `pago`, `billing`, `gift`, `gifts`, `regalo`, `deals`, `promo`, `premio`, `prime`, `id`, `reembolso`, `refund` (13.2). `id` solo cuenta como etiqueta completa o palabra separada por guiones (`apple-id`, `id.apple-login`), nunca al inicio o al final de otra palabra (`applepaid`) | **+25** |
-   | f. Estructura anómala | 4 o más etiquetas antes del Dominio registrado, o 3 o más guiones en una etiqueta | **+15** |
+   | f. Estructura anómala | 4 o más etiquetas antes del Dominio registrado, o 3 o más guiones en una etiqueta. En una etiqueta `xn--`, los guiones se cuentan sobre el nombre traducido con `domainToUnicode`, así que el `xn--` y el guion que agrega punycode no cuentan (`detect/structure.ts`) | **+15** |
 
 3. El puntaje es la suma de los pesos, con un máximo de 100. Las señales (e) y (f) solo suman si se cumple alguna de las señales (a) a (d) **para esa marca** (7.1).
 4. Se conserva el puntaje más alto entre todos los dominios y todas las marcas. Si hay empate, gana la marca que aparece primero en la lista (7.8).
@@ -737,7 +740,7 @@ Las dos tienen versión fija en `package.json` (`tldts` 7.6.6, `ws` 8.23.2 y `@t
 
 1. **Falsos positivos justo en el límite (decidido: opción D):** `googly.com` y `amazin.com` ya ocupan los 2 falsos positivos que permite el 12.2. Si otro legítimo general falla al congelar el conjunto, se te avisa antes de tocar los pesos (sección "Conjunto de prueba").
 2. **El límite de 6 conexiones de HTTP/1.1 en desarrollo:** con más de 5 pestañas del Radar abiertas en local, la sexta puede quedar esperando. No afecta en AWS, que usa HTTP/2.
-3. **La compresión de Next.js sobre SSE:** hay que comprobar en la tarea del stream que `no-transform` alcanza. Si no alcanza, se desactiva la compresión solo para esa ruta.
+3. **La compresión de Next.js sobre SSE (resuelto en la tarea 4):** con `no-transform`, `next start` no comprime ni acumula el stream. Hay que volver a comprobarlo si se agrega un proxy o un CDN delante.
 4. **La tabla de confundibles es parcial:** los IDN con caracteres que no están en la tabla no se detectan con la señal (d).
 5. **Fuente CT más rápida que el servidor:** si la Fuente CT manda más de lo que el servidor puede analizar, se descartan Eventos por capacidad, y se cuentan y se muestran (10.21, 10.22). Con 10 grupos y el objetivo del 7.6 (menos de 1 ms por Evento para todos), 500 Eventos por segundo usan como mucho la mitad de cada segundo, así que con los límites por defecto no debería pasar.
 6. **Cookies `Secure` en Safari con `http://localhost`:** se comprueba en la tarea de la cookie. Si Safari la rechaza, el Radar en local no funciona en Safari y se anota en el README. En AWS, con HTTPS, no aplica.

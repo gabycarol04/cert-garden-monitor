@@ -52,6 +52,10 @@ flowchart TD
   DV --> AS[AddSummary]
   DV --> IP[ImportPreview]
   AS & IP --> DG[DomainGroups]
+  V -->|/radar| RV[RadarView]
+  RV --> RP[RadarProvider<br/>conexión de esta pestaña]
+  RP --> RC[lib/client/radar-client.ts]
+  RV --> RVC[SeedStrip · avisos · ConnectionStatus<br/>RadarCounters · EventFeed]
   V -->|/guia| GU[GuideView]
   GV --> PC[PlantCard / LoadingCard]
   GV --> CD[CertDetail]
@@ -67,7 +71,7 @@ flowchart TD
 - **`I18nProvider`:** guarda el idioma (español o inglés) y entrega los textos de `lib/i18n/es.ts` o `en.ts`.
 - **`GardenProvider`:** guarda Mi lista y los resultados de la última revisión. Revisa al abrir la aplicación, cada 6 horas, al pulsar "Revisar ahora" y al agregar dominios. Si Mi lista está vacía, usa la Lista de ejemplo.
 - **`Sidebar`:** el menú lateral. Las opciones salen de `lib/client/views.ts`, así que para agregar una vista basta con sumar una entrada allí.
-- **`TopBar`:** el título, la última revisión, el botón "Revisar ahora", el selector de idioma y el botón de modo.
+- **`TopBar`:** el título (el de la vista, o su `titleKey` si es distinto del nombre del menú, como "Radar del jardín"), la última revisión, el botón "Revisar ahora", el selector de idioma y el botón de modo.
 - **Vistas:**
   - **`GardenView`:** el jardín. Ordena las plantas de la más urgente a la más sana.
   - **`ListView`:** la tabla ordenable.
@@ -77,6 +81,11 @@ flowchart TD
     - **`ImportPreview`:** al elegir un archivo `.txt`, muestra una vista previa sin guardar nada. Al confirmar, vuelve a calcular contra Mi lista actual y guarda.
     - Con Mi lista llena, el campo y el botón de importar se desactivan, sin desaparecer, y se muestra un aviso informativo.
   - **`GuideView`:** la explicación de los estados y un jardín de muestra con datos simulados (`lib/client/sample-garden.ts`).
+  - **`RadarView`** (`/radar`, spec `cert-radar`): el Invernadero. `RadarProvider` solo existe mientras la vista está abierta, así que la conexión con el servidor se abre al entrar y se cierra al salir o al cerrar la pestaña.
+    - **`radar-client.ts`:** crea la sesión, abre el stream, manda el ping cada 20 segundos (lo disparan los contadores que llegan cada segundo, con un temporizador de respaldo), reconecta con 1, 2, 4, 8, 16 y luego 30 segundos, y al salir manda el `DELETE` con `keepalive`.
+    - **De arriba hacia abajo:** la franja de semillas (`SeedStrip`, decorativa y quieta con movimiento reducido), el aviso de uso responsable, el aviso del Modo demo, la explicación de la primera visita (se recuerda en `cgm.radar.introDismissed`), el estado de la conexión (`ConnectionStatus`), los contadores (`RadarCounters`) y el flujo (`EventFeed`).
+    - **`EventFeed`:** como máximo 200 filas, las nuevas arriba (`pushRow` en `lib/client/radar-feed.ts`). Se pausa con el botón, con el cursor encima o con el foco del teclado, mostrando una foto fija mientras los contadores siguen. Las flechas recorren las filas.
+    - **`MetaphorTerm`:** cada término de la metáfora (semillas, malezas imitadoras, brotes en tu terreno, invernadero) muestra su significado técnico con el cursor o con el foco.
 - **`PlantCard` y `LoadingCard`:** la tarjeta de cada dominio. Todas tienen la misma estructura y la misma altura:
   - el dibujo;
   - el nombre del dominio, con espacio reservado para dos líneas;
@@ -153,7 +162,7 @@ Si se cambia uno, todo lo demás se ajusta solo:
 
 ## Radar (en construcción)
 
-El Radar (spec `cert-radar`) se construye por tareas. Por ahora existen sus piezas de base, el archivo del Modo demo y el servidor del Radar (`RadarHub`), que todavía no usa ninguna vista ni ruta:
+El Radar (spec `cert-radar`) se construye por tareas. Por ahora existen sus piezas de base, el archivo del Modo demo, el servidor del Radar (`RadarHub`) y sus rutas de sesión. La vista `/radar` (sección "Interfaz web") las usa:
 
 ```mermaid
 flowchart LR
@@ -168,7 +177,28 @@ flowchart LR
 - **`lib/config/radar-limits.ts`:** todos los límites del Radar en un solo lugar, por ejemplo 200 filas en el flujo, 10 Eventos normales por segundo o 1.000 Eventos en memoria. Cuatro se pueden cambiar con una variable de entorno del mismo nombre. Ninguna variable es obligatoria, y si una no es un número entero positivo, se usa el valor por defecto.
 - **`types/radar.ts`:** el formato de los datos que viajarán entre el servidor del Radar y la interfaz.
 - **Regla de ESLint:** como con `lib/checker`, nada de `lib/radar` se puede importar desde los componentes, `lib/client` ni `lib/storage`. Las dos protecciones están en el mismo bloque de `eslint.config.mjs`, y `tests/unit/radar-eslint.test.ts` lo comprueba.
-- **Modo demo y `RadarHub` (solo servidor, todavía sin rutas que los usen):**
+- **Rutas de sesión y stream (`src/app/api/radar/session/...`, con la lógica en `lib/radar/api.ts`):**
+
+  ```mermaid
+  sequenceDiagram
+    participant B as Navegador
+    participant S as /api/radar/session
+    participant H as RadarHub
+    B->>S: POST { listas, umbral, modo guardado }
+    S->>H: validar (validate.ts) y abrir la sesión
+    S-->>B: 201 { sessionId, mode, liveAvailable } + cookie cgm_radar
+    B->>S: GET /session/<id>/stream (con la cookie)
+    S->>H: comprobar el secreto y conectar el stream
+    H-->>B: ready, sample (≤ 10/s), counters (1/s), latido (15 s)
+    B->>S: POST /session/<id>/ping (renueva la cookie)
+    B->>S: DELETE /session/<id> (cierra y borra la cookie)
+  ```
+
+  - **Cookie de sesión (`session-cookie.ts`):** al crear la sesión, el servidor manda un secreto aleatorio de 128 bits en la cookie `cgm_radar`, que es `HttpOnly`, `Secure` y `SameSite=Strict`, y vale solo para la ruta de esa sesión. Las URLs llevan el identificador público, que sin la cookie no sirve: el stream, el ping y el `DELETE` responden 404. Así el secreto nunca queda en los registros de acceso.
+  - **Stream SSE:** sale sin compresión (`Cache-Control: no-cache, no-transform`) y empieza con 2 KB de relleno para Safari. Si el navegador lo cierra, la sesión se borra en el acto. Si una sesión no conecta su stream en 10 segundos, también se borra.
+  - **Validación (`validate.ts`):** por ahora, la forma y los límites de cantidad de las listas, el umbral (50 a 95, de 5 en 5), el modo y la búsqueda (3 a 100 caracteres). Un cuerpo de más de 384 KB recibe 413. El servidor todavía no guarda las listas: se usan desde la tarea 8.
+  - **Modo inicial (`radar-shared/initial-mode.ts`):** sin Fuente CT, la sesión es siempre en Modo demo.
+- **Modo demo y `RadarHub` (solo servidor):**
 
   ```mermaid
   flowchart LR
@@ -273,9 +303,10 @@ Todo se guarda en `localStorage` (`lib/storage/local-store.ts`). Nada se envía 
 | `cgm.sidebarCollapsed` | Si el menú está colapsado |
 | `cgm.locale` | El idioma elegido (`es` o `en`) |
 | `cgm.theme` | El modo elegido (`light` o `dark`); si no existe, se sigue el del sistema |
+| `cgm.radar.introDismissed` | Si ya se cerró la explicación de la primera visita del Radar |
 
 Los resultados de las revisiones no se guardan: viven en memoria mientras la pestaña está abierta.
 
 ---
 
-Última actualización: 2026-12-10 — Radar, tarea 3: `DemoSource`, `RadarHub`, sesiones y logger del Radar; el archivo del Modo demo cubre las 6 señales
+Última actualización: 2026-12-10 — Radar, tareas 5 y 6: cliente del Radar en el navegador y vista `/radar` (Invernadero) en el menú
