@@ -277,8 +277,8 @@ flowchart LR
 1. Si ya hay un servidor en el puerto 3100, lo usa. Si no, compila la app y la arranca en modo producción.
 2. Lee `examples/dominios-prueba.txt` con la misma función que la importación (`planAdd`).
 3. Abre Chromium con Playwright y guarda en `localStorage` Mi lista, el idioma español y el modo de cada captura.
-4. Espera a que termine la revisión real de los dominios.
-5. Guarda las seis capturas en `docs/img/`, y termina con error si alguna pesa más de 400 KB.
+4. Espera a que termine la revisión real de los dominios, salvo en `jardin-muestra.png`, que solo captura la sección "Jardín de muestra" de la Guía, con datos simulados (`skipChecks` y `element`).
+5. Guarda las siete capturas en `docs/img/`, y termina con error si alguna pesa más de 400 KB.
 6. Si arrancó el servidor, lo detiene al terminar.
 
 Con `npm run screenshots -- guia movil` se regeneran solo esas capturas.
@@ -325,4 +325,4 @@ Los resultados de las revisiones no se guardan: viven en memoria mientras la pes
 
 ---
 
-Última actualización: 2026-12-10 — Radar, tareas 7 y 8: detección de malezas imitadoras y su resaltado en el flujo
+Última actualización: 2026-12-13 — captura `jardin-muestra.png` (jardín de muestra de la Guía) en `scripts/screenshots.ts` y el README

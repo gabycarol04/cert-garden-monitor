@@ -33,6 +33,10 @@ interface Shot {
   viewport: { width: number; height: number };
   /** Captura toda la página en lugar de solo la ventana. */
   fullPage?: boolean;
+  /** Captura solo este elemento (selector CSS), en lugar de la ventana. */
+  element?: string;
+  /** No espera las revisiones reales: el contenido no depende de ellas. */
+  skipChecks?: boolean;
   /** Qué esperar antes de capturar. */
   ready: (page: Page) => Promise<void>;
 }
@@ -68,6 +72,18 @@ const SHOTS: Shot[] = [
     theme: 'light',
     viewport: DESKTOP,
     fullPage: true,
+    ready: async (page) => {
+      await page.getByRole('list', { name: 'Jardín de muestra' }).waitFor();
+    },
+  },
+  {
+    // Jardín de muestra de la Guía: plantas simuladas, una por estado (Requirement 14.3).
+    file: 'jardin-muestra.png',
+    path: '/guia',
+    theme: 'light',
+    viewport: DESKTOP,
+    element: 'section[aria-labelledby="guia-muestra"]',
+    skipChecks: true,
     ready: async (page) => {
       await page.getByRole('list', { name: 'Jardín de muestra' }).waitFor();
     },
@@ -176,7 +192,7 @@ async function capture(browser: Browser, shot: Shot, domains: string[]) {
   const page = await newPage(browser, shot, domains);
   await page.goto(`${BASE_URL}${shot.path}`, { waitUntil: 'networkidle' });
   await shot.ready(page);
-  await waitForChecks(page);
+  if (!shot.skipChecks) await waitForChecks(page);
   await page.evaluate(() => window.scrollTo(0, 0));
   if (shot.fullPage) {
     // Se agranda la ventana a la altura de la página (en lugar de fullPage) para que el menú,
@@ -185,8 +201,15 @@ async function capture(browser: Browser, shot: Shot, domains: string[]) {
     await page.setViewportSize({ width: shot.viewport.width, height });
   }
   const file = path.join(OUT_DIR, shot.file);
-  const { width, height } = page.viewportSize() ?? shot.viewport;
-  await page.screenshot({ path: file, animations: 'disabled', caret: 'hide' });
+  let { width, height } = page.viewportSize() ?? shot.viewport;
+  if (shot.element) {
+    const target = page.locator(shot.element);
+    await target.screenshot({ path: file, animations: 'disabled', caret: 'hide' });
+    const box = await target.boundingBox();
+    if (box) ({ width, height } = { width: Math.round(box.width), height: Math.round(box.height) });
+  } else {
+    await page.screenshot({ path: file, animations: 'disabled', caret: 'hide' });
+  }
   await page.context().close();
 
   const { size } = await stat(file);

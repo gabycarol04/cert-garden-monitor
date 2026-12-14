@@ -50,11 +50,16 @@ La app también incluye una **Guía** con todos los estados y un jardín de mues
 | **Mis dominios.** Agregar, pegar o importar dominios con vista previa, y exportar la lista o un reporte. | **Guía.** Qué significa cada estado y un jardín de muestra con una planta de cada tipo. |
 
 <p align="center">
+  <img src="docs/img/jardin-muestra.png" alt="Jardín de muestra de la Guía, con una planta en cada estado"><br>
+  <b>Jardín de muestra.</b> El ejemplo de la Guía, con datos simulados: una planta en cada estado, de la podrida a las sanas.
+</p>
+
+<p align="center">
   <img src="docs/img/movil.png" alt="Jardín en el celular" width="300"><br>
   <b>Móvil.</b> El jardín en una pantalla de 390 px, con el menú cerrado.
 </p>
 
-Las capturas se generan con [`npm run screenshots`](#regenerar-las-capturas) a partir de los dominios de [`examples/dominios-prueba.txt`](examples/dominios-prueba.txt).
+Las capturas se generan con [`npm run screenshots`](#regenerar-las-capturas) a partir de los dominios de [`examples/dominios-prueba.txt`](examples/dominios-prueba.txt). El jardín de muestra usa los datos simulados de la Guía.
 
 ## Inicio rápido
 
@@ -168,7 +173,7 @@ El comando:
 
 1. Compila y arranca la app en modo producción en `http://localhost:3100`, salvo que ya haya un servidor respondiendo en ese puerto.
 2. Carga en Mi lista los dominios de [`examples/dominios-prueba.txt`](examples/dominios-prueba.txt).
-3. Espera a que terminen las revisiones.
+3. Espera a que terminen las revisiones, salvo en el jardín de muestra, que usa datos simulados. Por eso `npm run screenshots -- jardin-muestra` funciona sin internet.
 4. Guarda las capturas en [`docs/img/`](docs/img/): 1440 × 900 en escritorio y 390 × 844 en móvil, en español.
 5. Si alguna pesa más de 400 KB, termina con error.
 
