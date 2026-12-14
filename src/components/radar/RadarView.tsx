@@ -1,6 +1,7 @@
 'use client';
 import { ConnectionStatus } from './ConnectionStatus';
 import { EventFeed } from './EventFeed';
+import { FindingsAnnouncer } from './FindingsAnnouncer';
 import { RadarCounters } from './RadarCounters';
 import { DemoNotice, IntroNotice, RecoveredNotice, ResponsibleNotice } from './RadarNotices';
 import { RadarProvider, useRadar } from './RadarProvider';
@@ -20,10 +21,11 @@ export function RadarView() {
 }
 
 function RadarLayout() {
-  const { counters } = useRadar();
+  const { counters, rows } = useRadar();
+  const weedShare = rows.length === 0 ? 0 : rows.filter((r) => r.finding?.kind === 'suspicious').length / rows.length;
   return (
     <div className="flex flex-col gap-4">
-      <SeedStrip eventsLast60s={counters?.eventsLast60s ?? 0} />
+      <SeedStrip eventsLast60s={counters?.eventsLast60s ?? 0} weedShare={weedShare} />
       <ResponsibleNotice />
       <DemoNotice />
       <IntroNotice />
@@ -31,6 +33,7 @@ function RadarLayout() {
       <RecoveredNotice />
       <RadarCounters />
       <EventFeed />
+      <FindingsAnnouncer />
     </div>
   );
 }

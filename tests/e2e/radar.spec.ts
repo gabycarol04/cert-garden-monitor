@@ -276,3 +276,60 @@ test.describe('cert-radar Requirements 13 y 15: idioma, modos y accesibilidad', 
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   });
 });
+
+test.describe('cert-radar Requirements 4.8, 4.9 y 7: malezas imitadoras', () => {
+  const weedRows = (page: Page) => feed(page).locator('li[data-kind="weed"]');
+
+  test('Req 4.8, 4.9, 7.7 y 10.2: una maleza se resalta con su etiqueta y la marca, neutralizada y sin enlace', async ({ page }) => {
+    await skipIntro(page);
+    await page.goto('/radar');
+    const weed = weedRows(page).first();
+    await expect(weed).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('button', { name: 'Pausar' }).click();
+    await expect(weed.getByTestId('weed-label')).toContainText('Maleza imitadora');
+    await expect(weed.getByTestId('weed-label')).toContainText(/Parecida a (paypal|apple|microsoft|google|amazon|netflix|facebook|instagram|whatsapp)/);
+    await expect(weed).toContainText('[.]');
+    await expect(weed.locator('a')).toHaveCount(0);
+    await expect(weed.locator('svg')).not.toHaveCount(0);
+    // Req 7.7: nunca dice que es fraudulento o malicioso.
+    await expect(feed(page)).not.toContainText(/fraud|malicios/i);
+    await expect(page.getByTestId('counter-weeds')).not.toHaveText('0');
+  });
+
+  test('Req 11.4: el lector de pantalla anuncia la maleza nueva, con el dominio neutralizado', async ({ page }) => {
+    await skipIntro(page);
+    await page.goto('/radar');
+    const announcer = page.getByTestId('findings-announcer');
+    await expect(announcer).toHaveAttribute('aria-live', 'polite');
+    await expect(announcer).toContainText(/^Nueva maleza imitadora: .*\[\.\].*, parecida a /, { timeout: 30_000 });
+    // El flujo no se anuncia fila por fila.
+    await expect(feed(page)).not.toHaveAttribute('aria-live');
+  });
+
+  test('Req 15.4: la franja muestra semillas fucsia cuando hay malezas', async ({ page }) => {
+    await skipIntro(page);
+    await page.goto('/radar');
+    await expect(weedRows(page).first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('seed-strip').locator('[data-seed="weed"]').first()).toBeAttached();
+  });
+
+  test('Req 13.3: el texto de una maleza tiene contraste de 4.5:1 y su ícono de 3:1, en modo claro y oscuro', async ({ page }) => {
+    await skipIntro(page);
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto('/radar');
+    const weed = weedRows(page).first();
+    await expect(weed).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('button', { name: 'Pausar' }).click();
+    for (const mode of ['claro', 'oscuro']) {
+      if (mode === 'oscuro') {
+        await page.getByRole('button', { name: 'Cambiar a modo oscuro' }).click();
+        await expect(page.locator('html')).toHaveClass(/dark/);
+      }
+      const bg = await luminanceOf(weed, 'bg');
+      for (const target of [weed.locator('time'), weed.getByTestId('weed-label'), weed.locator(':scope > span').last()]) {
+        expect(contrast(await luminanceOf(target, 'text'), bg), `${mode}: ${await target.innerText()}`).toBeGreaterThanOrEqual(4.5);
+      }
+      expect(contrast(await luminanceOf(weed.getByTestId('weed-label').locator('svg'), 'text'), bg), `${mode}: ícono`).toBeGreaterThanOrEqual(3);
+    }
+  });
+});

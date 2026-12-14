@@ -1,5 +1,21 @@
-import { RADAR_SAMPLE_PER_S } from '@/lib/config/radar-limits';
-import type { RadarMode, RadarSseEventName, RadarSseMessages } from '@/types/radar';
+import { RADAR_FINDINGS_PER_SESSION, RADAR_FINDING_DOMAINS_KEPT, RADAR_SAMPLE_PER_S, RADAR_THRESHOLD_DEFAULT } from '@/lib/config/radar-limits';
+import type { Finding, RadarEvent, RadarMode, RadarSseEventName, RadarSseMessages, WatchlistEntry } from '@/types/radar';
+
+/** Lo que una sesión usa para detectar (Requirement 10.9). Solo vive en memoria, dentro de la sesión. */
+export interface SessionConfig {
+  watchlist: WatchlistEntry[];
+  threshold: number;
+}
+
+/** Copia de un Hallazgo para el detalle: hasta 100 dominios, más la cantidad total (Requirements 9.7 y 10.6). */
+export interface StoredFinding {
+  finding: Finding;
+  domains: string[];
+  domainsTotal: number;
+  notBefore: string | null;
+  notAfter: string | null;
+  logName: string | null;
+}
 
 /** Lo que el servidor manda por el stream de una sesión: un mensaje con nombre o un latido. */
 export type RadarOutgoing =
@@ -22,6 +38,10 @@ export class RadarSession {
   /** Si alguna vez tuvo un stream conectado (para descartarla si no lo tiene a los 10 s). */
   everAttached = false;
   attachTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Grupo de configuración de su Lista de vigilancia; null si la lista está vacía. */
+  groupKey: string | null = null;
+  /** Los últimos 500 Hallazgos de esta sesión (Requirement 10.6). */
+  private readonly findings = new Map<string, StoredFinding>();
 
   constructor(
     readonly id: string,
@@ -31,7 +51,29 @@ export class RadarSession {
     /** Totales de la fuente al abrir la sesión, para contar desde ese momento (Requirement 4.6). */
     readonly totalAtOpen: number,
     readonly capacityDroppedAtOpen: number,
+    readonly config: SessionConfig = { watchlist: [], threshold: RADAR_THRESHOLD_DEFAULT },
   ) {}
+
+  /** Guarda un Hallazgo; por encima de 500 descarta el más antiguo. */
+  storeFinding(finding: Finding, event: RadarEvent): void {
+    this.findings.set(event.id, {
+      finding,
+      domains: event.domains.slice(0, RADAR_FINDING_DOMAINS_KEPT),
+      domainsTotal: event.domains.length + event.domainsOmitted,
+      notBefore: event.notBefore,
+      notAfter: event.notAfter,
+      logName: event.logName,
+    });
+    if (this.findings.size > RADAR_FINDINGS_PER_SESSION) this.findings.delete(this.findings.keys().next().value!);
+  }
+
+  getFinding(eventId: string): StoredFinding | undefined {
+    return this.findings.get(eventId);
+  }
+
+  get findingsCount(): number {
+    return this.findings.size;
+  }
 
   get attached(): boolean {
     return this.sink !== null;

@@ -139,20 +139,20 @@
 
 ## Fase 2: malezas imitadoras
 
-- [ ] 7. Motor de detección (lógica pura)
-  - [ ] 7.1 `src/lib/radar-shared/neutralize.ts`, `watchlist.ts` e `initial-watchlist.ts`:
+- [x] 7. Motor de detección (lógica pura)
+  - [x] 7.1 `src/lib/radar-shared/neutralize.ts`, `watchlist.ts` e `initial-watchlist.ts`:
     - normalización de marcas;
     - Dominios oficiales convertidos a su Dominio registrado con `tldts`;
     - límites de 50 marcas y 20 Dominios oficiales por marca;
     - la Lista de vigilancia inicial con los Dominios oficiales del diseño, todavía "por verificar".
     - Pruebas: `tests/unit/radar-watchlist.test.ts` y `tests/unit/radar-neutralize.test.ts`.
     - _Requirements: 4.9, 6.1, 6.3–6.5, 6.8, 9.5_
-  - [ ] 7.2 `src/lib/radar/detect/prepare.ts` y `confusables.ts`:
+  - [x] 7.2 `src/lib/radar/detect/prepare.ts` y `confusables.ts`:
     - CN y SAN en minúsculas, sin `*.` ni repetidos, con un tope de 1.000 dominios por Evento;
     - Dominio registrado con la sección privada de la lista;
     - etiquetas, palabras, forma canónica y esqueleto IDN.
     - _Requirements: 7.1, 7.2d, 7.6, 7.9_
-  - [ ] 7.3 `signals.ts`, `weights.ts` (pesos congelados) y `score.ts`. La señal (f) usa `detect/structure.ts`, que ya existe con su prueba `radar-structure.test.ts`:
+  - [x] 7.3 `signals.ts`, `weights.ts` (pesos congelados) y `score.ts`. La señal (f) usa `detect/structure.ts`, que ya existe con su prueba `radar-structure.test.ts`:
     - Dominio oficial da 0;
     - suma con tope de 100;
     - (e) y (f) solo junto con alguna de (a) a (d);
@@ -164,8 +164,8 @@
     - Pruebas: `tests/unit/radar-signals.test.ts`, `radar-score.test.ts` (69, 70 y 71, y los ejemplos del diseño) y `radar-no-network.test.ts`. Esta última también comprueba que `lib/radar` no hace `fetch` ni abre conexiones fuera de la Fuente CT, así que no envía reportes a terceros.
     - _Requirements: 7.1–7.5, 7.8, 7.9, 10.1, 10.5, 12.1, 13.2_
 
-- [ ] 8. Malezas imitadoras en el Radar
-  - [ ] 8.1 En `RadarHub`:
+- [x] 8. Malezas imitadoras en el Radar
+  - [x] 8.1 En `RadarHub`:
     - grupos por la huella de marcas y Dominios oficiales;
     - el puntaje se calcula una vez por grupo y cada sesión aplica su umbral, por ahora 70 o el guardado;
     - mensaje `finding`, fuera del cupo de la muestra;
@@ -173,7 +173,7 @@
     - El navegador envía la Lista de vigilancia guardada, o la inicial.
     - Prueba: `radar-hub.test.ts` (parte 2): dos sesiones con listas distintas reciben solo sus Hallazgos, y los Hallazgos no ocupan el cupo de la muestra.
     - _Requirements: 4.2, 7.10, 10.6, 12.9_
-  - [ ] 8.2 Interfaz:
+  - [x] 8.2 Interfaz:
     - la fila con tono `fuchsia`, el ícono de alerta, "Maleza imitadora" y "Parecida a <marca>";
     - todos los dominios del Evento neutralizados y sin enlace;
     - la opción `neutralized` en `DomainName`, que corta después de `[.]`, y `NeutralizedName`;

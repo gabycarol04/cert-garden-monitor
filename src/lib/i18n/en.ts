@@ -270,5 +270,9 @@ export const en: Dictionary = {
       issuer: 'Issuer:',
       keyboardHint: 'Use the up and down arrows to move through the rows.',
     },
+    finding: {
+      looksLike: (brand: string) => `Looks like ${brand}`,
+      announceWeed: (domain: string, brand: string) => `New look-alike weed: ${domain}, looks like ${brand}`,
+    },
   },
 };

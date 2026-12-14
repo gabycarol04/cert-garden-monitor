@@ -1,45 +1,63 @@
 'use client';
-import { Pause, Play } from 'lucide-react';
+import { AlertTriangle, Pause, Play } from 'lucide-react';
 import { useState, type KeyboardEvent } from 'react';
-import { formatClock } from '@/lib/client/radar-feed';
-import type { EventSummary } from '@/types/radar';
+import { formatClock, type FeedRow } from '@/lib/client/radar-feed';
 import { DomainName } from '../DomainName';
 import { useI18n } from '../I18nProvider';
+import { MetaphorTerm } from './MetaphorTerm';
+import { NeutralizedName } from './NeutralizedName';
 import { useRadar } from './RadarProvider';
 
 type PauseReason = 'button' | 'hover' | 'focus';
 
-/** Una fila del flujo: hora local, dominio principal, dominios adicionales y emisor (Requirement 4.1). */
-function EventRow({ event, active, onFocus }: { event: EventSummary; active: boolean; onFocus: () => void }) {
+/**
+ * Una fila del flujo: hora local, dominio principal, dominios adicionales y emisor (Requirement 4.1).
+ * Una maleza imitadora se resalta con fucsia, un ícono de alerta, su etiqueta y la marca imitada, y
+ * sus dominios se muestran neutralizados (Requirements 4.8, 4.9 y 7.7).
+ */
+function EventRow({ row, active, onFocus }: { row: FeedRow; active: boolean; onFocus: () => void }) {
   const { t, locale } = useI18n();
   const f = t.radar.feed;
+  const { event, finding } = row;
+  const weed = finding?.kind === 'suspicious' ? finding : null;
   return (
     <li
       tabIndex={active ? 0 : -1}
       onFocus={onFocus}
       data-event-id={event.id}
-      className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 px-4 py-2.5 outline-none focus-visible:bg-emerald-50 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-inset sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,16rem)] dark:focus-visible:bg-emerald-950/40"
+      data-kind={weed ? 'weed' : 'seed'}
+      className={`grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 px-4 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-inset sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,16rem)] ${
+        weed
+          ? 'border-l-4 border-fuchsia-600 bg-fuchsia-50 text-fuchsia-950 dark:border-fuchsia-400 dark:bg-fuchsia-950/50 dark:text-fuchsia-50'
+          : 'focus-visible:bg-emerald-50 dark:focus-visible:bg-emerald-950/40'
+      }`}
     >
-      <time dateTime={event.receivedAt} className="font-mono text-sm text-stone-600 tabular-nums dark:text-stone-400">
+      <time dateTime={event.receivedAt} className={`font-mono text-sm tabular-nums ${weed ? '' : 'text-stone-600 dark:text-stone-400'}`}>
         {formatClock(event.receivedAt, locale)}
       </time>
       <span className="min-w-0">
+        {weed && (
+          <span className="mr-2 inline-flex items-center gap-1 text-sm font-semibold text-fuchsia-800 dark:text-fuchsia-200" data-testid="weed-label">
+            <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
+            <MetaphorTerm help={t.radar.terms.weedHelp}>{t.radar.terms.weed}</MetaphorTerm>
+            <span>· {t.radar.finding.looksLike(weed.brand)}</span>
+          </span>
+        )}
         {/* Requirement 10.3: todo el contenido del Evento se muestra como texto. */}
-        <DomainName domain={event.primaryDomain} className="font-medium" />
+        {weed ? <NeutralizedName domain={event.primaryDomain} className="font-medium" /> : <DomainName domain={event.primaryDomain} className="font-medium" />}
         {event.extraCount > 0 && (
-          <span className="ml-2 text-sm text-stone-600 dark:text-stone-400" aria-label={f.moreLabel(event.extraCount)}>
+          <span className={`ml-2 text-sm ${weed ? '' : 'text-stone-600 dark:text-stone-400'}`} aria-label={f.moreLabel(event.extraCount)}>
             {f.more(event.extraCount)}
           </span>
         )}
       </span>
-      <span className="col-start-2 truncate text-sm text-stone-600 sm:col-start-auto dark:text-stone-400" title={event.issuer}>
+      <span className={`col-start-2 truncate text-sm sm:col-start-auto ${weed ? '' : 'text-stone-600 dark:text-stone-400'}`} title={event.issuer}>
         <span className="sr-only">{f.issuer} </span>
         {event.issuer}
       </span>
     </li>
   );
 }
-
 /**
  * Flujo de certificados (cert-radar, Requirements 4.1 a 4.5, 4.10 y 11.3). Las filas nuevas van
  * arriba. Mientras está en pausa, por el botón, por el cursor encima o por el foco del teclado, se
@@ -51,7 +69,7 @@ export function EventFeed() {
   const { rows } = useRadar();
   const f = t.radar.feed;
   const [reasons, setReasons] = useState<ReadonlySet<PauseReason>>(new Set());
-  const [frozen, setFrozen] = useState<EventSummary[] | null>(null);
+  const [frozen, setFrozen] = useState<FeedRow[] | null>(null);
   const [active, setActive] = useState(0);
 
   const setReason = (reason: PauseReason, on: boolean) => {
@@ -116,8 +134,8 @@ export function EventFeed() {
           onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setReason('focus', false)}
           className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white dark:divide-stone-800 dark:border-stone-800 dark:bg-stone-900"
         >
-          {shown.map((event, i) => (
-            <EventRow key={event.id} event={event} active={i === activeIndex} onFocus={() => setActive(i)} />
+          {shown.map((row, i) => (
+            <EventRow key={row.event.id} row={row} active={i === activeIndex} onFocus={() => setActive(i)} />
           ))}
         </ol>
       )}

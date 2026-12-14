@@ -1,14 +1,19 @@
 'use client';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { RadarClient, type ConnectionInfo } from '@/lib/client/radar-client';
-import { pushRow } from '@/lib/client/radar-feed';
+import { pushRow, shouldAnnounce, type FeedRow } from '@/lib/client/radar-feed';
 import { RADAR_THRESHOLD_DEFAULT } from '@/lib/config/radar-limits';
-import type { Counters, EventSummary } from '@/types/radar';
+import { INITIAL_WATCHLIST } from '@/lib/radar-shared/initial-watchlist';
+import type { Counters, Finding } from '@/types/radar';
 
 interface RadarState {
   connection: ConnectionInfo;
-  rows: EventSummary[];
+  rows: FeedRow[];
   counters: Counters | null;
+  /** Malezas imitadoras recibidas desde que se abrió la vista (Requirement 4.6). */
+  weeds: number;
+  /** El último Hallazgo que se anuncia al lector de pantalla (Requirement 11.4). */
+  announced: Finding | null;
   lastLiveEventAt: string | null;
   /** Se oculta el aviso de "hallazgos que no se recuperan" (Requirement 1.9). */
   dismissRecovered: () => void;
@@ -24,20 +29,35 @@ const INITIAL: ConnectionInfo = { state: 'connecting', mode: null, liveAvailable
  */
 export function RadarProvider({ children }: { children: ReactNode }) {
   const [connection, setConnection] = useState<ConnectionInfo>(INITIAL);
-  const [rows, setRows] = useState<EventSummary[]>([]);
+  const [rows, setRows] = useState<FeedRow[]>([]);
   const [counters, setCounters] = useState<Counters | null>(null);
+  const [weeds, setWeeds] = useState(0);
+  const [announced, setAnnounced] = useState<Finding | null>(null);
   const [lastLiveEventAt, setLastLiveEventAt] = useState<string | null>(null);
 
   useEffect(() => {
+    let lastAnnouncedAt: number | null = null;
     const client = new RadarClient({
-      // Las listas se envían desde las tareas 8 y 13; el umbral, desde la 17; el modo, desde la 19.
-      body: () => ({ watchlist: [], myDomains: [], threshold: RADAR_THRESHOLD_DEFAULT, savedMode: null, search: null }),
+      // Hasta la tarea 17 ("Flores protegidas") se envía siempre la Lista de vigilancia inicial.
+      // Mi lista se envía desde la tarea 13 y el modo guardado desde la 19.
+      body: () => ({ watchlist: [...INITIAL_WATCHLIST], myDomains: [], threshold: RADAR_THRESHOLD_DEFAULT, savedMode: null, search: null }),
       onConnection: setConnection,
       onMessage: (message) => {
         switch (message.event) {
           case 'sample':
-            setRows((current) => pushRow(current, message.data));
+            setRows((current) => pushRow(current, { event: message.data, finding: null }));
             break;
+          case 'finding': {
+            const finding = message.data;
+            setRows((current) => pushRow(current, { event: finding.event, finding }));
+            if (finding.kind === 'suspicious') setWeeds((n) => n + 1);
+            const now = Date.now();
+            if (shouldAnnounce(lastAnnouncedAt, now)) {
+              lastAnnouncedAt = now;
+              setAnnounced(finding);
+            }
+            break;
+          }
           case 'counters':
             setCounters(message.data);
             break;
@@ -67,6 +87,8 @@ export function RadarProvider({ children }: { children: ReactNode }) {
     connection,
     rows,
     counters,
+    weeds,
+    announced,
     lastLiveEventAt,
     dismissRecovered: () => setConnection((c) => ({ ...c, recoveredFromLoss: false })),
   };

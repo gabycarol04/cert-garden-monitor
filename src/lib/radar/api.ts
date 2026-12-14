@@ -1,5 +1,6 @@
 import { RADAR_BODY_MAX_BYTES } from '@/lib/config/radar-limits';
 import { initialMode } from '@/lib/radar-shared/initial-mode';
+import { validateWatchlist } from '@/lib/radar-shared/watchlist';
 import type { CreateSessionResponse, InvalidBody } from '@/types/radar';
 import type { RadarHub } from './hub';
 import type { RadarOutgoing } from './session';
@@ -46,9 +47,15 @@ export async function handleCreateSession(request: Request, hub: RadarHub): Prom
   if (raw === null) return json({ error: 'invalid_body' } satisfies InvalidBody, 413);
   const parsed = parseCreateSessionBody(raw);
   if (!parsed.ok) return json({ error: parsed.error } satisfies InvalidBody, 400);
+  // Mismas reglas que la interfaz: marcas y Dominios oficiales normalizados (Requirement 10.10).
+  const watchlist = validateWatchlist(parsed.body.watchlist);
+  if (!watchlist.ok) return json({ error: 'invalid_watchlist' } satisfies InvalidBody, 400);
 
   const secret = createSessionSecret();
-  const session = hub.openSession(initialMode(hub.liveAvailable, parsed.body.savedMode), secret);
+  const session = hub.openSession(initialMode(hub.liveAvailable, parsed.body.savedMode), secret, {
+    watchlist: watchlist.watchlist,
+    threshold: parsed.body.threshold,
+  });
   const body: CreateSessionResponse = { sessionId: session.id, mode: session.mode, liveAvailable: hub.liveAvailable };
   return json(body, 201, { 'Set-Cookie': sessionCookie(session.id, secret) });
 }

@@ -263,3 +263,90 @@ describe('cert-radar: RadarHub con el Modo demo real', () => {
     expect(summarize(event).extraCount).toBe(51);
   });
 });
+
+describe('cert-radar Requirements 7.10, 4.2 y 12.9: malezas imitadoras por sesión', () => {
+  const paypalOnly = { watchlist: [{ brand: 'paypal', officials: ['paypal.com'] }], threshold: 70 };
+  const amazonOnly = { watchlist: [{ brand: 'amazon', officials: ['amazon.com'] }], threshold: 70 };
+  const ofKind = (messages: RadarOutgoing[], event: string) => messages.filter((m) => m.kind === 'event' && m.event === event);
+
+  function twoSessions(a = paypalOnly, b = amazonOnly) {
+    const { hub, source } = setup();
+    const sa = hub.openSession('demo', 's', a);
+    const sb = hub.openSession('demo', 's', b);
+    return { hub, source, a: collect(hub, sa.id), b: collect(hub, sb.id), sa, sb };
+  }
+
+  it('Req 7.10 y 12.9: dos sesiones con listas distintas reciben solo sus propios Hallazgos', () => {
+    const { source, a, b } = twoSessions();
+    source.emit(1, 'paypa1-login.example');
+    source.emit(1, 'amaz0n-cuenta.example');
+    const fa = ofKind(a.messages, 'finding').map((m) => (m as { data: { brand: string } }).data.brand);
+    const fb = ofKind(b.messages, 'finding').map((m) => (m as { data: { brand: string } }).data.brand);
+    expect(fa).toEqual(['paypal']);
+    expect(fb).toEqual(['amazon']);
+    // Lo que para una sesión es una maleza, para la otra es una semilla normal de la muestra.
+    expect(a.samples()).toBe(1);
+    expect(b.samples()).toBe(1);
+  });
+
+  it('Req 4.2: los Hallazgos siempre llegan y no ocupan el cupo de 10 por segundo de la muestra', () => {
+    const { source, a } = twoSessions();
+    source.emit(10, 'flores.example');
+    source.emit(25, 'paypa1-login.example');
+    source.emit(5, 'flores.example');
+    expect(ofKind(a.messages, 'finding')).toHaveLength(25);
+    expect(a.samples()).toBe(10);
+  });
+
+  it('Req 7.5: el Hallazgo lleva el dominio, la marca, el puntaje, los motivos y el resumen del Evento', () => {
+    const { source, a } = twoSessions();
+    source.emit(1, 'paypal-login.example');
+    expect(ofKind(a.messages, 'finding')[0]).toMatchObject({
+      data: {
+        kind: 'suspicious',
+        domain: 'paypal-login.example',
+        brand: 'paypal',
+        score: 75,
+        reasons: [{ code: 'contained', brand: 'paypal', partial: false }, { code: 'deception', word: 'login' }],
+        event: { primaryDomain: 'paypal-login.example', extraCount: 1 },
+      },
+    });
+  });
+
+  it('Req 7.3: dos sesiones con la misma lista comparten el grupo, y cada una aplica su propio umbral', () => {
+    const { hub, source, a, b } = twoSessions(paypalOnly, { ...paypalOnly, threshold: 80 });
+    expect(hub.groupCount).toBe(1);
+    source.emit(1, 'paypal-login.example'); // 75
+    expect(ofKind(a.messages, 'finding')).toHaveLength(1);
+    expect(ofKind(b.messages, 'finding')).toHaveLength(0);
+    expect(b.samples()).toBe(1);
+  });
+
+  it('Req 6.11: una sesión con la Lista de vigilancia vacía no recibe malezas', () => {
+    const { source, a } = twoSessions({ watchlist: [], threshold: 70 });
+    source.emit(1, 'paypa1-login.example');
+    expect(ofKind(a.messages, 'finding')).toHaveLength(0);
+    expect(a.samples()).toBe(1);
+  });
+
+  it('Req 10.6: cada sesión guarda como máximo 500 Hallazgos, cada uno con hasta 100 dominios', () => {
+    const { hub, source, sa } = twoSessions();
+    source.emit(520, 'paypa1-login.example');
+    expect(sa.findingsCount).toBe(500);
+    const big = Array.from({ length: 300 }, (_, i) => `n${i}.example`);
+    big[7] = 'paypal-login.example';
+    source.handlers!.onEvent({ id: 'grande', receivedAt: new Date().toISOString(), domains: big, domainsOmitted: 700, issuer: 'x', notBefore: null, notAfter: null, logName: null });
+    expect(sa.getFinding('grande')).toMatchObject({ domainsTotal: 1000 });
+    expect(sa.getFinding('grande')!.domains).toHaveLength(100);
+    expect(hub.getSession(sa.id)).toBe(sa);
+  });
+
+  it('Req 10.9: al cerrarse la última sesión de un grupo, el grupo se borra', () => {
+    const { hub, sa, sb } = twoSessions();
+    expect(hub.groupCount).toBe(2);
+    hub.closeSession(sa.id);
+    expect(hub.groupCount).toBe(1);
+    hub.closeSession(sb.id);
+    expect(hub.groupCount).toBe(0);
+  });
+});

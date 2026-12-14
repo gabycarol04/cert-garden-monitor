@@ -7,12 +7,12 @@ const card = 'flex flex-col gap-1 rounded-2xl border border-stone-200 bg-white p
 
 /**
  * Contadores del Radar, con los nombres de la metáfora (cert-radar, Requirement 4.6). Las semillas
- * son globales y las envía el servidor. Malezas y brotes son de esta pestaña: se cuentan desde las
- * tareas 8 y 13; hasta entonces valen 0.
+ * son globales y las envía el servidor. Malezas y brotes son de esta pestaña, desde que se abrió la
+ * vista. Los brotes se cuentan desde la tarea 13; hasta entonces valen 0.
  */
 export function RadarCounters() {
   const { t, locale } = useI18n();
-  const { counters } = useRadar();
+  const { counters, weeds } = useRadar();
   const c = t.radar.counters;
   const terms = t.radar.terms;
   const n = (value: number | undefined) => (value ?? 0).toLocaleString(locale);
@@ -41,7 +41,7 @@ export function RadarCounters() {
             <MetaphorTerm help={terms.weedHelp}>{terms.weeds}</MetaphorTerm> {c.weeds}
           </dt>
           <dd className="text-2xl font-semibold tabular-nums" data-testid="counter-weeds">
-            {n(0)}
+            {n(weeds)}
           </dd>
         </div>
         <div className={card}>

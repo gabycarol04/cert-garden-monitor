@@ -26,8 +26,13 @@ function Seed() {
   );
 }
 
-export function SeedStrip({ eventsLast60s }: { eventsLast60s: number }) {
+/**
+ * `weedShare`: qué parte de las filas visibles son malezas imitadoras. Esa misma parte de las
+ * semillas se dibuja en fucsia, como mínimo una si hay alguna (Requirement 15.4).
+ */
+export function SeedStrip({ eventsLast60s, weedShare = 0 }: { eventsLast60s: number; weedShare?: number }) {
   const count = seedCount(eventsLast60s);
+  const weedSeeds = weedShare > 0 ? Math.max(1, Math.round(count * weedShare)) : 0;
   return (
     <div
       aria-hidden="true"
@@ -37,7 +42,8 @@ export function SeedStrip({ eventsLast60s }: { eventsLast60s: number }) {
       {Array.from({ length: count }, (_, i) => (
         <span
           key={i}
-          className="seed-drift absolute text-stone-500 dark:text-stone-300"
+          data-seed={i < weedSeeds ? 'weed' : 'seed'}
+          className={`seed-drift absolute ${i < weedSeeds ? 'text-fuchsia-600 dark:text-fuchsia-400' : 'text-stone-500 dark:text-stone-300'}`}
           style={{
             // Posición fija si no hay animación; la animación la reemplaza mientras cruza.
             left: `${((i + 0.5) / count) * 100}%`,

@@ -198,6 +198,22 @@ flowchart LR
   - **Stream SSE:** sale sin compresión (`Cache-Control: no-cache, no-transform`) y empieza con 2 KB de relleno para Safari. Si el navegador lo cierra, la sesión se borra en el acto. Si una sesión no conecta su stream en 10 segundos, también se borra.
   - **Validación (`validate.ts`):** por ahora, la forma y los límites de cantidad de las listas, el umbral (50 a 95, de 5 en 5), el modo y la búsqueda (3 a 100 caracteres). Un cuerpo de más de 384 KB recibe 413. El servidor todavía no guarda las listas: se usan desde la tarea 8.
   - **Modo inicial (`radar-shared/initial-mode.ts`):** sin Fuente CT, la sesión es siempre en Modo demo.
+- **Detección de malezas imitadoras (`lib/radar/detect/*` y `lib/radar-shared/*`):**
+
+  ```mermaid
+  flowchart LR
+    EV["Evento (CN y SAN)"] --> PR["prepare.ts<br/>una vez por Evento:<br/>Dominio registrado, etiquetas,<br/>forma canónica, esqueleto IDN"]
+    PR --> SC["score.ts<br/>una vez por grupo de Lista de vigilancia"]
+    SG["signals.ts<br/>señales a–f"] --> SC
+    W["weights.ts<br/>pesos congelados"] --> SC
+    SC -->|"puntaje ≥ umbral de la sesión"| F["finding → solo a esa sesión"]
+    SC -->|"no"| S["sample (cupo de 10/s)"]
+  ```
+
+  - **`radar-shared/watchlist.ts`:** normaliza las marcas (minúsculas, sin tildes ni espacios, de 3 a 30 caracteres) y convierte cada Dominio oficial a su Dominio registrado con `tldts`. La usan el servidor y, desde la tarea 17, la interfaz. `initial-watchlist.ts` trae las 9 marcas iniciales con sus Dominios oficiales, todavía por verificar (tarea 9).
+  - **Grupos:** las sesiones con la misma Lista de vigilancia (mismas marcas en el mismo orden y mismos Dominios oficiales) comparten el cálculo. Cada sesión aplica su propio umbral.
+  - **Hallazgos:** cada sesión guarda sus últimos 500, con hasta 100 dominios cada uno, para el detalle (tarea 16).
+  - **En pantalla:** la fila de una maleza va en fucsia, con un ícono de alerta, "Maleza imitadora · Parecida a <marca>" y el dominio neutralizado (`NeutralizedName`, que usa `DomainName` con la opción `neutralized`). `FindingsAnnouncer` anuncia al lector de pantalla como máximo una maleza cada 10 segundos.
 - **Modo demo y `RadarHub` (solo servidor):**
 
   ```mermaid
@@ -309,4 +325,4 @@ Los resultados de las revisiones no se guardan: viven en memoria mientras la pes
 
 ---
 
-Última actualización: 2026-12-10 — Radar, tareas 5 y 6: cliente del Radar en el navegador y vista `/radar` (Invernadero) en el menú
+Última actualización: 2026-12-10 — Radar, tareas 7 y 8: detección de malezas imitadoras y su resaltado en el flujo

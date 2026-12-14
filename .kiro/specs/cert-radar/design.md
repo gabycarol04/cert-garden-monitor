@@ -434,7 +434,8 @@ Las sesiones se agrupan por la huella de su configuración: un hash de las marca
 | `apple-id.example` | a completo + e | 75 | Sí |
 | `googly.com` | c (marca de 6 letras) | 70 | **Sí: es un falso positivo aceptado** (ver "Conjunto de prueba") |
 | `xn--pypal-4ve.example` (`раypal` con una "р" cirílica) | d | 85 | Sí |
-| `login.secure.account.paypal-verify.example` | a + e + f | 90 | Sí |
+| `login.secure.account.paypal-verify.example` | a + e (3 etiquetas antes del Dominio registrado: no llega a f, que pide 4) | 75 | Sí |
+| `x.login.secure.account.paypal-verify.example` | a + e + f | 90 | Sí |
 | `login.paypal.com` | — (oficial) | 0 | No |
 
 `weights.ts` exporta la tabla como constantes.

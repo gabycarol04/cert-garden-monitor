@@ -90,6 +90,9 @@ describe('cert-radar: crear una sesión (POST /api/radar/session)', () => {
     ['21 Dominios oficiales', { ...VALID, watchlist: [{ brand: 'paypal', officials: Array.from({ length: 21 }, (_, i) => `d${i}.com`) }] }, 'invalid_watchlist'],
     ['51 dominios en Mi lista', { ...VALID, myDomains: Array.from({ length: 51 }, (_, i) => `d${i}.com`) }, 'invalid_domains'],
     ['Mi lista con un número', { ...VALID, myDomains: [1] }, 'invalid_domains'],
+    ['una marca con caracteres no permitidos', { ...VALID, watchlist: [{ brand: 'banco_general', officials: [] }] }, 'invalid_watchlist'],
+    ['una marca repetida', { ...VALID, watchlist: [{ brand: 'paypal', officials: [] }, { brand: 'PayPal', officials: [] }] }, 'invalid_watchlist'],
+    ['un Dominio oficial que no es un dominio', { ...VALID, watchlist: [{ brand: 'paypal', officials: ['no es un dominio'] }] }, 'invalid_watchlist'],
     ['umbral 72', { ...VALID, threshold: 72 }, 'invalid_threshold'],
     ['umbral 100', { ...VALID, threshold: 100 }, 'invalid_threshold'],
     ['umbral como texto', { ...VALID, threshold: '70' }, 'invalid_threshold'],
@@ -230,5 +233,17 @@ describe('cert-radar: stream SSE (GET /api/radar/session/[id]/stream)', () => {
     handleStream(withCookie(`/api/radar/session/${a.body.sessionId}/stream`, 'GET', a.cookie), a.body.sessionId, hub);
     vi.advanceTimersByTime(30_000);
     expect(hub.stats().sessions).toBe(1);
+  });
+});
+
+describe('cert-radar Requirement 7.10: malezas por el stream', () => {
+  it('Req 7.10: con la lista enviada, una imitación llega como "finding"', async () => {
+    const a = await create();
+    const res = handleStream(withCookie(`/api/radar/session/${a.body.sessionId}/stream`, 'GET', a.cookie), a.body.sessionId, hub);
+    source.emit('paypa1-login.example');
+    const { text, reader } = await readSome(res, (t) => t.includes('event: finding'));
+    expect(text).toContain('"kind":"suspicious"');
+    expect(text).toContain('"brand":"paypal"');
+    await reader.cancel();
   });
 });

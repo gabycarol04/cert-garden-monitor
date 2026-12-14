@@ -273,6 +273,10 @@ export const es = {
       issuer: 'Emisor:',
       keyboardHint: 'Usa las flechas arriba y abajo para recorrer las filas.',
     },
+    finding: {
+      looksLike: (brand: string) => `Parecida a ${brand}`,
+      announceWeed: (domain: string, brand: string) => `Nueva maleza imitadora: ${domain}, parecida a ${brand}`,
+    },
   },
 };
 

@@ -13,9 +13,9 @@ import type { CreateSessionBody, InvalidBody, RadarMode, WatchlistEntry } from '
 /**
  * Validación del cuerpo de `POST /api/radar/session` (cert-radar, Requirement 10.10).
  *
- * En esta etapa se revisan la forma y los límites de cantidad. La normalización de las marcas y los
- * Dominios oficiales (Requirements 6.3 y 6.8) llega en la tarea 7, y la de Mi lista en la tarea 13,
- * con los mismos validadores que la interfaz. Hasta entonces el servidor no guarda las listas.
+ * Aquí se revisan la forma y los límites de cantidad. Después, `api.ts` normaliza las marcas y los
+ * Dominios oficiales con `radar-shared/watchlist.ts` (Requirements 6.3 y 6.8). La validación de Mi
+ * lista con las reglas del MVP llega en la tarea 13.
  */
 
 /** Largos máximos de texto antes de normalizar, para no aceptar textos enormes. */

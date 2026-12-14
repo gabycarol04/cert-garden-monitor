@@ -7,10 +7,12 @@ import {
   RADAR_STREAM_ATTACH_MS,
   readRadarEnvLimits,
 } from '@/lib/config/radar-limits';
-import type { Counters, EventSummary, RadarEvent, RadarMode } from '@/types/radar';
+import type { Counters, EventSummary, Finding, RadarEvent, RadarMode } from '@/types/radar';
+import { prepareEvent, type PreparedDomain } from './detect/prepare';
+import { bestSuspicion, compileWatchlist, isSuspicious, type CompiledBrand, type Suspicion } from './detect/score';
 import { createRadarLogger, type RadarLogger } from './log';
 import { secretsMatch } from './session-cookie';
-import { RadarSession, type RadarSink } from './session';
+import { RadarSession, type RadarSink, type SessionConfig } from './session';
 import type { CtSource, SourceKind } from './source/ct-source';
 import { DemoSource, loadDemoLines } from './source/demo-source';
 
@@ -96,6 +98,7 @@ export class RadarHub {
   /** Los contadores sobreviven a que la fuente se detenga: cuentan desde que arrancó el proceso. */
   private readonly counters = new Map<SourceKind, CounterWindow>();
   private readonly events = new EventStore(RADAR_SERVER_EVENTS);
+  private readonly groups = new Map<string, { brands: CompiledBrand[]; sessions: Set<string> }>();
   private timers: ReturnType<typeof setInterval>[] = [];
 
   constructor(private readonly deps: RadarHubDeps) {}
@@ -108,12 +111,13 @@ export class RadarHub {
    * Abre una Conexión del Radar. Si no se le conecta un stream en 10 s, se descarta.
    * Los máximos llegan en la tarea 20.
    */
-  openSession(requested: RadarMode, secret = ''): RadarSession {
+  openSession(requested: RadarMode, secret = '', config?: SessionConfig): RadarSession {
     const mode: RadarMode = requested === 'live' && this.deps.liveAvailable ? 'live' : 'demo';
     const kind = sourceKindOf(mode);
     const counters = this.countersOf(kind);
-    const session = new RadarSession(randomUUID(), mode, secret, counters.total, counters.capacityDropped);
+    const session = new RadarSession(randomUUID(), mode, secret, counters.total, counters.capacityDropped, config);
     this.sessions.set(session.id, session);
+    this.joinGroup(session);
     session.attachTimer = setTimeout(() => {
       if (!session.everAttached) this.closeSession(session.id);
     }, RADAR_STREAM_ATTACH_MS);
@@ -149,6 +153,7 @@ export class RadarHub {
     const session = this.sessions.get(sessionId);
     if (!session) return;
     this.sessions.delete(sessionId);
+    this.leaveGroup(session);
     session.end();
     this.unsubscribe(sourceKindOf(session.mode), sessionId);
     if (this.sessions.size === 0) this.stopTimers();
@@ -225,14 +230,67 @@ export class RadarHub {
     this.deps.log('radar_source_stopped', { sessions: this.sessions.size });
   }
 
+  /**
+   * Grupos por la huella de la Lista de vigilancia: las marcas en orden, con sus Dominios oficiales.
+   * El umbral no cuenta: el puntaje se calcula una vez por grupo y cada sesión aplica el suyo.
+   */
+  private joinGroup(session: RadarSession): void {
+    const { watchlist } = session.config;
+    if (watchlist.length === 0) return;
+    const key = watchlist.map((e) => `${e.brand}:${[...e.officials].sort().join(',')}`).join('|');
+    let group = this.groups.get(key);
+    if (!group) {
+      group = { brands: compileWatchlist(watchlist), sessions: new Set() };
+      this.groups.set(key, group);
+    }
+    group.sessions.add(session.id);
+    session.groupKey = key;
+  }
+
+  private leaveGroup(session: RadarSession): void {
+    if (!session.groupKey) return;
+    const group = this.groups.get(session.groupKey);
+    group?.sessions.delete(session.id);
+    if (group && group.sessions.size === 0) this.groups.delete(session.groupKey);
+  }
+
+  /** Cuántos grupos de configuración distintos hay (para pruebas y para el máximo de la tarea 20). */
+  get groupCount(): number {
+    return this.groups.size;
+  }
+
+  getSession(sessionId: string): RadarSession | undefined {
+    return this.sessions.get(sessionId);
+  }
+
   private onEvent(subscribers: ReadonlySet<string>, counters: CounterWindow, event: RadarEvent): void {
     const now = this.deps.now();
     counters.add(now);
     this.events.put(event);
     let summary: EventSummary | null = null;
+    // El trabajo común se hace una vez por Evento, y el puntaje una vez por grupo (Requirement 7.6).
+    let prepared: PreparedDomain[] | null = null;
+    const byGroup = new Map<string, Suspicion | null>();
     for (const id of subscribers) {
       const session = this.sessions.get(id);
-      if (!session?.attached || !session.takeSampleSlot(now)) continue;
+      if (!session?.attached) continue;
+      if (session.groupKey) {
+        let suspicion = byGroup.get(session.groupKey);
+        if (suspicion === undefined) {
+          prepared ??= prepareEvent(event.domains);
+          suspicion = bestSuspicion(prepared, this.groups.get(session.groupKey)!.brands);
+          byGroup.set(session.groupKey, suspicion);
+        }
+        if (suspicion && isSuspicious(suspicion.score, session.config.threshold)) {
+          // Los Hallazgos siempre se envían y no usan el cupo de la muestra (Requirement 4.2).
+          summary ??= summarize(event);
+          const finding: Finding = { kind: 'suspicious', event: summary, ...suspicion };
+          session.storeFinding(finding, event);
+          session.send('finding', finding);
+          continue;
+        }
+      }
+      if (!session.takeSampleSlot(now)) continue;
       summary ??= summarize(event);
       session.send('sample', summary);
     }
