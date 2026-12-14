@@ -210,7 +210,7 @@ flowchart LR
     SC -->|"no"| S["sample (cupo de 10/s)"]
   ```
 
-  - **`radar-shared/watchlist.ts`:** normaliza las marcas (minúsculas, sin tildes ni espacios, de 3 a 30 caracteres) y convierte cada Dominio oficial a su Dominio registrado con `tldts`. La usan el servidor y, desde la tarea 17, la interfaz. `initial-watchlist.ts` trae las 9 marcas iniciales con sus Dominios oficiales, todavía por verificar (tarea 9).
+  - **`radar-shared/watchlist.ts`:** normaliza las marcas (minúsculas, sin tildes ni espacios, de 3 a 30 caracteres) y convierte cada Dominio oficial a su Dominio registrado con `tldts`. La usan el servidor y, desde la tarea 17, la interfaz. `initial-watchlist.ts` trae las 9 marcas iniciales con sus 28 Dominios oficiales, verificados el 2026-12-13 con RDAP y con un documento oficial de cada empresa.
   - **Grupos:** las sesiones con la misma Lista de vigilancia (mismas marcas en el mismo orden y mismos Dominios oficiales) comparten el cálculo. Cada sesión aplica su propio umbral.
   - **Hallazgos:** cada sesión guarda sus últimos 500, con hasta 100 dominios cada uno, para el detalle (tarea 16).
   - **En pantalla:** la fila de una maleza va en fucsia, con un ícono de alerta, "Maleza imitadora · Parecida a <marca>" y el dominio neutralizado (`NeutralizedName`, que usa `DomainName` con la opción `neutralized`). `FindingsAnnouncer` anuncia al lector de pantalla como máximo una maleza cada 10 segundos.
@@ -325,4 +325,4 @@ Los resultados de las revisiones no se guardan: viven en memoria mientras la pes
 
 ---
 
-Última actualización: 2026-12-13 — captura `jardin-muestra.png` (jardín de muestra de la Guía) en `scripts/screenshots.ts` y el README
+Última actualización: 2026-12-13 — Radar, tareas 9 y 10: Dominios oficiales verificados y conjunto de ajuste congelado

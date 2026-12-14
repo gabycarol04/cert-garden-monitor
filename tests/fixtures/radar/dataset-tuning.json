@@ -1,0 +1,469 @@
+{
+  "version": 1,
+  "description": "Conjunto de ajuste del Requirement 12.2 de cert-radar: el borrador con el que se eligieron los pesos. Congelado el 2026-12-13. Los legítimos reales se confirmaron con RDAP ese día; los inventados no se confirman.",
+  "frozenAt": "2026-12-13",
+  "imitations": [
+    {
+      "domain": "paypal.seguridad-cuenta.example",
+      "brand": "paypal",
+      "signal": "a"
+    },
+    {
+      "domain": "paypal-login.example",
+      "brand": "paypal",
+      "signal": "a"
+    },
+    {
+      "domain": "secure-apple-id.test",
+      "brand": "apple",
+      "signal": "a"
+    },
+    {
+      "domain": "microsoft-account-verify.example",
+      "brand": "microsoft",
+      "signal": "a"
+    },
+    {
+      "domain": "google-drive-update.test",
+      "brand": "google",
+      "signal": "a"
+    },
+    {
+      "domain": "amazon-billing.example",
+      "brand": "amazon",
+      "signal": "a"
+    },
+    {
+      "domain": "netflix-pago.test",
+      "brand": "netflix",
+      "signal": "a"
+    },
+    {
+      "domain": "login.facebook.cuenta-segura.example",
+      "brand": "facebook",
+      "signal": "a"
+    },
+    {
+      "domain": "instagram-support.example",
+      "brand": "instagram",
+      "signal": "a"
+    },
+    {
+      "domain": "whatsapp-verificar.test",
+      "brand": "whatsapp",
+      "signal": "a"
+    },
+    {
+      "domain": "appleid-wallet.example",
+      "brand": "apple",
+      "signal": "a"
+    },
+    {
+      "domain": "paypal-gifts.example",
+      "brand": "paypal",
+      "signal": "a"
+    },
+    {
+      "domain": "amazonprime-deals.test",
+      "brand": "amazon",
+      "signal": "a"
+    },
+    {
+      "domain": "paypa1.example",
+      "brand": "paypal",
+      "signal": "b"
+    },
+    {
+      "domain": "paypa1-login.example",
+      "brand": "paypal",
+      "signal": "b"
+    },
+    {
+      "domain": "rnicrosoft.example",
+      "brand": "microsoft",
+      "signal": "b"
+    },
+    {
+      "domain": "micr0soft-account.test",
+      "brand": "microsoft",
+      "signal": "b"
+    },
+    {
+      "domain": "g00gle-verify.example",
+      "brand": "google",
+      "signal": "b"
+    },
+    {
+      "domain": "amaz0n.test",
+      "brand": "amazon",
+      "signal": "b"
+    },
+    {
+      "domain": "netfl1x-billing.example",
+      "brand": "netflix",
+      "signal": "b"
+    },
+    {
+      "domain": "faceb00k-secure.test",
+      "brand": "facebook",
+      "signal": "b"
+    },
+    {
+      "domain": "1nstagram.example",
+      "brand": "instagram",
+      "signal": "b"
+    },
+    {
+      "domain": "vvhatsapp-support.example",
+      "brand": "whatsapp",
+      "signal": "b"
+    },
+    {
+      "domain": "app1e-id.test",
+      "brand": "apple",
+      "signal": "b"
+    },
+    {
+      "domain": "paypa1.secure.account.login.example",
+      "brand": "paypal",
+      "signal": "b"
+    },
+    {
+      "domain": "paypai.example",
+      "brand": "paypal",
+      "signal": "c"
+    },
+    {
+      "domain": "paypai-login.example",
+      "brand": "paypal",
+      "signal": "c"
+    },
+    {
+      "domain": "amazom.example",
+      "brand": "amazon",
+      "signal": "c"
+    },
+    {
+      "domain": "amozon-cuenta.test",
+      "brand": "amazon",
+      "signal": "c"
+    },
+    {
+      "domain": "gooogle.example",
+      "brand": "google",
+      "signal": "c"
+    },
+    {
+      "domain": "gogle-verify.test",
+      "brand": "google",
+      "signal": "c"
+    },
+    {
+      "domain": "netflx.example",
+      "brand": "netflix",
+      "signal": "c"
+    },
+    {
+      "domain": "facebok-support.test",
+      "brand": "facebook",
+      "signal": "c"
+    },
+    {
+      "domain": "instagarm.example",
+      "brand": "instagram",
+      "signal": "c"
+    },
+    {
+      "domain": "whatsap-pago.example",
+      "brand": "whatsapp",
+      "signal": "c"
+    },
+    {
+      "domain": "aple-id.test",
+      "brand": "apple",
+      "signal": "c"
+    },
+    {
+      "domain": "appel-login.example",
+      "brand": "apple",
+      "signal": "c"
+    },
+    {
+      "domain": "microsft-update.test",
+      "brand": "microsoft",
+      "signal": "c"
+    },
+    {
+      "domain": "xn--ypal-43d9g.example",
+      "brand": "paypal",
+      "signal": "d"
+    },
+    {
+      "domain": "xn--ypal-login-yqi5q.example",
+      "brand": "paypal",
+      "signal": "d"
+    },
+    {
+      "domain": "xn--pple-43d.test",
+      "brand": "apple",
+      "signal": "d"
+    },
+    {
+      "domain": "xn--pple-id-verify-utl.example",
+      "brand": "apple",
+      "signal": "d"
+    },
+    {
+      "domain": "xn--ggle-55da.example",
+      "brand": "google",
+      "signal": "d"
+    },
+    {
+      "domain": "xn--mazon-cuenta-w9j.test",
+      "brand": "amazon",
+      "signal": "d"
+    },
+    {
+      "domain": "xn--ntflix-3of.example",
+      "brand": "netflix",
+      "signal": "d"
+    },
+    {
+      "domain": "xn--fcebook-secure-vtl.test",
+      "brand": "facebook",
+      "signal": "d"
+    },
+    {
+      "domain": "xn--nstagram-shh.example",
+      "brand": "instagram",
+      "signal": "d"
+    },
+    {
+      "domain": "xn--whtsapp-3fg.test",
+      "brand": "whatsapp",
+      "signal": "d"
+    },
+    {
+      "domain": "xn--micrsoft-update-csm.example",
+      "brand": "microsoft",
+      "signal": "d"
+    },
+    {
+      "domain": "xn--ypl-5cdc6g.secure-login.example",
+      "brand": "paypal",
+      "signal": "d"
+    }
+  ],
+  "legitimate": [
+    {
+      "domain": "apples.com",
+      "kind": "hard"
+    },
+    {
+      "domain": "applet.com",
+      "kind": "hard"
+    },
+    {
+      "domain": "dapple.com",
+      "kind": "hard"
+    },
+    {
+      "domain": "amazons.com",
+      "kind": "hard"
+    },
+    {
+      "domain": "googles.com",
+      "kind": "hard"
+    },
+    {
+      "domain": "apply.com",
+      "kind": "hard"
+    },
+    {
+      "domain": "ample.com",
+      "kind": "hard"
+    },
+    {
+      "domain": "googly.com",
+      "kind": "hard"
+    },
+    {
+      "domain": "amazin.com",
+      "kind": "hard"
+    },
+    {
+      "domain": "snapple.com",
+      "kind": "hard"
+    },
+    {
+      "domain": "grapple.com",
+      "kind": "hard"
+    },
+    {
+      "domain": "pineapple.com",
+      "kind": "hard"
+    },
+    {
+      "domain": "applebees.com",
+      "kind": "hard"
+    },
+    {
+      "domain": "amazonia.org",
+      "kind": "hard"
+    },
+    {
+      "domain": "amazonas.gov.br",
+      "kind": "hard"
+    },
+    {
+      "domain": "pineapple-deals.com",
+      "kind": "hard",
+      "invented": true
+    },
+    {
+      "domain": "snapple-promo.com",
+      "kind": "hard",
+      "invented": true
+    },
+    {
+      "domain": "applebees-gift.com",
+      "kind": "hard",
+      "invented": true
+    },
+    {
+      "domain": "grapple-id.com",
+      "kind": "hard",
+      "invented": true
+    },
+    {
+      "domain": "amazonas-regalo.com",
+      "kind": "hard",
+      "invented": true
+    },
+    {
+      "domain": "pineapple-premio.com",
+      "kind": "hard",
+      "invented": true
+    },
+    {
+      "domain": "dapple-refund.com",
+      "kind": "hard",
+      "invented": true
+    },
+    {
+      "domain": "amazonia-reembolso.org",
+      "kind": "hard",
+      "invented": true
+    },
+    {
+      "domain": "applebees-gifts.com",
+      "kind": "hard",
+      "invented": true
+    },
+    {
+      "domain": "snapple-prime.com",
+      "kind": "hard",
+      "invented": true
+    },
+    {
+      "domain": "wikipedia.org",
+      "kind": "general"
+    },
+    {
+      "domain": "mozilla.org",
+      "kind": "general"
+    },
+    {
+      "domain": "nasa.gov",
+      "kind": "general"
+    },
+    {
+      "domain": "bbc.co.uk",
+      "kind": "general"
+    },
+    {
+      "domain": "nytimes.com",
+      "kind": "general"
+    },
+    {
+      "domain": "reddit.com",
+      "kind": "general"
+    },
+    {
+      "domain": "github.com",
+      "kind": "general"
+    },
+    {
+      "domain": "gitlab.com",
+      "kind": "general"
+    },
+    {
+      "domain": "stackoverflow.com",
+      "kind": "general"
+    },
+    {
+      "domain": "cloudflare.com",
+      "kind": "general"
+    },
+    {
+      "domain": "ubuntu.com",
+      "kind": "general"
+    },
+    {
+      "domain": "debian.org",
+      "kind": "general"
+    },
+    {
+      "domain": "python.org",
+      "kind": "general"
+    },
+    {
+      "domain": "nodejs.org",
+      "kind": "general"
+    },
+    {
+      "domain": "npmjs.com",
+      "kind": "general"
+    },
+    {
+      "domain": "rust-lang.org",
+      "kind": "general"
+    },
+    {
+      "domain": "w3.org",
+      "kind": "general"
+    },
+    {
+      "domain": "ietf.org",
+      "kind": "general"
+    },
+    {
+      "domain": "letsencrypt.org",
+      "kind": "general"
+    },
+    {
+      "domain": "eff.org",
+      "kind": "general"
+    },
+    {
+      "domain": "archive.org",
+      "kind": "general"
+    },
+    {
+      "domain": "openstreetmap.org",
+      "kind": "general"
+    },
+    {
+      "domain": "duckduckgo.com",
+      "kind": "general"
+    },
+    {
+      "domain": "spotify.com",
+      "kind": "general"
+    },
+    {
+      "domain": "dropbox.com",
+      "kind": "general"
+    }
+  ]
+}

@@ -107,11 +107,12 @@ Para arrancar en local no hace falta ningún servicio externo: si no hay una Fue
 4. WHEN el usuario presiona "Pausar" THEN el flujo SHALL dejar de moverse para poder leerlo, los contadores SHALL seguir actualizándose y el botón SHALL cambiar a "Reanudar".
 5. WHEN el usuario pasa el cursor sobre el flujo en escritorio THEN el flujo SHALL pausarse mientras el cursor esté encima.
 6. WHEN se muestran los contadores THEN el Radar SHALL incluir: Eventos recibidos en los últimos 60 segundos y total de Eventos desde que se abrió la vista (contadores globales, iguales para todos los usuarios), y Dominios sospechosos y Emisiones inesperadas detectados para este usuario desde que se abrió la vista, con los nombres de la metáfora ("semillas", "malezas imitadoras" y "brotes en tu terreno").
-7. WHEN un Evento es una Emisión inesperada THEN su fila SHALL resaltarse con un color, un ícono y la etiqueta "Brote en tu terreno" (en inglés, "Sprout on your plot").
-8. WHEN un Evento contiene un Dominio sospechoso THEN su fila SHALL resaltarse con un color distinto al del criterio 7, un ícono de alerta, la etiqueta "Maleza imitadora" (en inglés, "Look-alike weed") y la marca imitada (por ejemplo "Parecida a paypal"; en inglés, "Looks like paypal").
+7. WHEN un Evento es una Emisión inesperada THEN su fila SHALL resaltarse en celeste, con un borde punteado, un ícono y la etiqueta "Brote en tu terreno" (en inglés, "Sprout on your plot").
+8. WHEN un Evento contiene un Dominio sospechoso THEN su fila SHALL resaltarse en ámbar, con un borde continuo, un ícono de alerta, la etiqueta "Maleza imitadora" (en inglés, "Look-alike weed") y la marca imitada (por ejemplo "Parecida a paypal"; en inglés, "Looks like paypal").
 9. WHEN un Evento contiene un Dominio sospechoso THEN todos los dominios de ese Evento SHALL mostrarse como Dominios neutralizados, en el flujo y en el detalle.
 10. WHERE el sistema operativo del usuario pida reducir el movimiento THEN el flujo SHALL actualizarse sin animaciones de desplazamiento.
 11. WHEN un Evento es una Emisión inesperada THEN su fila SHALL mostrarse solo como Emisión inesperada, aunque alguno de sus dominios se parezca a una marca, según la regla de prioridad del Requirement 8.7.
+12. WHEN un Dominio sospechoso tiene caracteres internacionales (punycode, `xn--`) THEN el flujo SHALL mostrarlo con el nombre traducido a sus letras originales y neutralizado (por ejemplo `gоogle[.]example`, con una "о" cirílica), junto a la etiqueta "Usa letras de otro alfabeto" (en inglés, "Uses letters from another alphabet"), y SHALL no mostrar la forma `xn--` en el flujo. El detalle (Requirement 9.1) SHALL mostrar las dos formas, la traducida y la `xn--`, ambas neutralizadas.
 
 ### Requirement 5: Filtros
 
@@ -286,9 +287,11 @@ Para arrancar en local no hace falta ningún servicio externo: si no hay una Fue
 
 1. WHEN el usuario cambia el idioma (Requirement 13 del MVP) THEN todos los textos del Radar SHALL mostrarse en ese idioma de inmediato, incluidos los estados de conexión, los contadores, los motivos de sospecha, los avisos, los nombres de la metáfora (Requirement 15.1 y 15.2) y la sección "Radar del jardín" de la Guía, sin interrumpir la conexión con la Fuente CT.
 2. WHEN se detectan palabras de engaño (Requirement 7.2.e) THEN la detección SHALL funcionar igual con palabras en español y en inglés, sin importar el idioma elegido en la interfaz.
-3. WHEN el usuario cambia entre modo claro y oscuro (Requirement 12 del MVP) THEN los textos de las filas resaltadas SHALL tener un contraste de al menos 4.5:1 con su fondo, sus íconos de al menos 3:1, y los dos tipos de hallazgo SHALL distinguirse entre sí por el ícono y la etiqueta, además del color, en ambos modos.
+3. WHEN el usuario cambia entre modo claro y oscuro (Requirement 12 del MVP) THEN los textos de las filas resaltadas SHALL tener un contraste de al menos 4.5:1 con su fondo, sus íconos de al menos 3:1, y los dos tipos de hallazgo SHALL distinguirse entre sí por el ícono, la etiqueta y el estilo del borde (continuo en las malezas imitadoras, punteado en los brotes en tu terreno), además del color, en ambos modos. Los colores de los dos tipos SHALL distinguirse entre sí también con los tres tipos de daltonismo más comunes (protanopía, deuteranopía y tritanopía), con una diferencia de color CIEDE2000 de al menos 8 entre sus fondos y de al menos 30 entre sus bordes y etiquetas, medida en modo claro y oscuro.
 4. WHEN el nombre de un dominio no cabe en una línea THEN el Radar SHALL cortarlo según el Requirement 15.4 del MVP; en un Dominio neutralizado SHALL cortarlo después de `[.]` y nunca dentro de los corchetes.
 5. WHEN se muestra la vista Radar en una pantalla ancha THEN SHALL ocupar todo el ancho disponible según el Requirement 15.5 del MVP.
+6. WHEN se muestra la vista Radar THEN la barra superior SHALL no mostrar la hora de la última revisión ni el botón "Revisar ahora" del jardín (Requirement 8.4 del MVP), porque no se refieren al Radar.
+7. WHEN se muestra la vista Radar en una pantalla de menos de 640 px de ancho THEN los cuatro contadores del Requirement 4.6 SHALL ordenarse en una cuadrícula de 2 × 2.
 
 ### Requirement 14: Exportar hallazgos
 
@@ -311,11 +314,11 @@ Para arrancar en local no hace falta ningún servicio externo: si no hay una Fue
 1. WHEN se muestra el Radar en español THEN la Interfaz web SHALL usar estos nombres: "Radar del jardín" para el título de la vista (en el menú, la opción se llama "Radar"; ver Requirement 3.1), "semilla" para un Evento normal, "maleza imitadora" para un Dominio sospechoso, "brote en tu terreno" para una Emisión inesperada, "flores protegidas" para la Lista de vigilancia e "invernadero" para el Modo demo. Los textos exactos que ve el usuario son los de los Requirements 1.5, 2.2, 4.6, 4.7, 4.8, 6.2 y 8.2.
 2. WHEN se muestra el Radar en inglés THEN la Interfaz web SHALL usar estos nombres: "Garden radar", "seed", "look-alike weed", "sprout on your plot", "protected flowers" y "greenhouse", respectivamente.
 3. WHEN aparece un término de la metáfora THEN la Interfaz web SHALL ofrecer, en cada aparición, un tooltip que se muestra al pasar el cursor o con el foco del teclado, con su significado técnico (por ejemplo, "Maleza imitadora: dominio que se parece a una marca de tu lista").
-4. WHEN se muestra el Radar THEN SHALL incluir arriba una franja decorativa con semillas que cruzan con el viento, cuya cantidad refleje el ritmo de Eventos, con semillas de color distinto para las malezas imitadoras y los brotes en tu terreno.
+4. WHEN se muestra el Radar THEN SHALL incluir arriba una franja decorativa con semillas que cruzan con el viento. Cada semilla de la franja SHALL representar un grupo de Eventos, de modo que la franja se vea con movimiento a cualquier ritmo, desde 1 hasta 500 Eventos por segundo, y su cantidad refleje el ritmo de Eventos, con semillas de color distinto para las malezas imitadoras y los brotes en tu terreno.
 5. WHERE el sistema operativo pida reducir el movimiento THEN la franja SHALL mostrarse estática.
 6. WHEN se muestra la franja THEN SHALL ser decorativa y estar oculta para lectores de pantalla; toda la información SHALL estar también en el flujo de texto y en los contadores.
 7. WHEN se muestran íconos, colores e ilustraciones del Radar THEN SHALL seguir el mismo estilo visual que los dibujos de las plantas del jardín (Requirements 6.2 a 6.7 y 15.1 de `cert-garden-monitor`), en modo claro y oscuro.
-8. WHEN se distinguen malezas imitadoras y brotes en tu terreno THEN SHALL diferenciarse por ícono y texto además del color.
+8. WHEN se distinguen malezas imitadoras y brotes en tu terreno THEN SHALL diferenciarse por ícono, texto y estilo del borde además del color (Requirement 13.3).
 9. WHEN un término de la metáfora aparece en la sección "Radar del jardín" de la Guía o en el CSV de hallazgos THEN SHALL ir acompañado de su término técnico (por ejemplo "Maleza imitadora (dominio sospechoso)" en la Guía), y en el CSV SHALL usarse solo el término técnico, para que el archivo se entienda fuera de la app. El aviso de uso responsable (Requirement 10.4) SHALL usar el término técnico "dominios sospechosos", para que no haya dudas sobre el riesgo.
 
 ## Out of Scope

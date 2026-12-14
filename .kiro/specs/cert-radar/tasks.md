@@ -92,7 +92,7 @@
   - Prueba: `tests/unit/radar-client.test.ts`, con `EventSource` y `fetch` simulados y reloj simulado: secuencia de esperas, ping cada 20 s con los mensajes y `DELETE` en `pagehide`.
   - _Requirements: 1.9, 10.14 (lado del navegador)_
 
-- [x] 6. Vista Radar en el menú, en Modo demo
+- [ ] 6. Vista Radar en el menú, en Modo demo (reabierta por la revisión de UI/UX del 2026-12-13: falta 6.7)
   - [x] 6.1 Cambios en el jardín:
     - `views.ts` con la entrada `/radar` y `titleKey`;
     - `TopBar` usa el título "Radar del jardín";
@@ -135,6 +135,14 @@
     - tooltips con el teclado.
     - _Requirements: 3.1–3.4, 4.3–4.5, 10.3, 12.5 (pausa), 12.6, 13.1, 15.3, 15.5_
   - [x] 6.6 Actualizar `docs/arquitectura.md` con el Radar (vista, rutas, `RadarHub`, SSE y cookie).
+  - [ ] 6.7 Ajustes de la revisión de UI/UX del 2026-12-13:
+    - `views.ts` con `hideGardenStatus: true` en el Radar, y `TopBar` sin la hora de la última revisión ni "Revisar ahora" en esa vista. Actualizar la prueba del MVP que mira la última revisión si hace falta;
+    - `RadarCounters` en una cuadrícula de 2 × 2 por debajo de 640 px;
+    - `SeedStrip` con semillas que representan grupos de Eventos (mínimo 4 cruzando, tamaño de grupo 1, 5, 25 o 100) y velocidad según el ritmo, con la fórmula del diseño.
+    - Pruebas:
+      - unitaria de la franja: cantidad de semillas y tamaño de grupo a 1, 20 y 500 Eventos por segundo, y duración de 14 s a 6 s;
+      - end-to-end: en `/radar` no aparecen "Última revisión" ni "Revisar ahora", y sí en `/jardin`; los contadores en 2 × 2 a 375 px; la franja tiene al menos 4 semillas animadas en el Modo demo.
+    - _Requirements: 13.6, 13.7, 15.4; MVP 8.4_
   - **Entrega 1, cómo comprobarla:** `npm run dev`, abrir `http://localhost:3000/radar` (o "Radar" en el menú) y ver "Radar del jardín", la etiqueta "Invernadero (modo demo)", semillas que llegan y el botón "Pausar".
 
 ## Fase 2: malezas imitadoras
@@ -184,7 +192,7 @@
       - end-to-end: la etiqueta, los dominios neutralizados que no son enlaces, el contraste y el ícono en claro y oscuro, y el anuncio.
     - _Requirements: 4.6, 4.8, 4.9, 7.7, 10.2, 11.4, 13.3, 13.4, 15.8_
 
-- [ ] 9. Verificación de los Dominios oficiales en RDAP (tarea propia)
+- [x] 9. Verificación de los Dominios oficiales en RDAP (tarea propia). Hecha el 2026-12-13: 28 verificados y 17 quitados (tabla en el diseño)
   - Para cada dominio de la tabla del diseño:
     - consultar RDAP desde la máquina de desarrollo, nunca desde el Radar;
     - buscar el documento oficial de la empresa;
@@ -194,7 +202,7 @@
   - Si quitar un dominio hace fallar alguna prueba de detección, detenerse y reportar.
   - _Requirements: 7.4, 12.2 (Dominios oficiales)_
 
-- [ ] 10. Conjunto de ajuste congelado
+- [x] 10. Conjunto de ajuste congelado (2026-12-13): 48 de 50 imitaciones, 2 de 50 legítimos y 0 oficiales
   - `tests/fixtures/radar/dataset-tuning.json`:
     - las 50 imitaciones del borrador;
     - los 15 legítimos difíciles;
@@ -236,7 +244,11 @@
   - [ ] 13.2 Enviar Mi lista (`cgm.domains`) en el `POST`, y con `PUT` cada vez que cambie, también desde otra pestaña. El servidor la valida con `parseTarget` y `LIST_DOMAIN_LIMIT`.
     - Prueba: listas inválidas dan 400 y no se abre la sesión.
     - _Requirements: 10.9, 10.10_
-  - [ ] 13.3 Interfaz:
+  - [ ] 13.3 Interfaz. Colores según la sección "Colores" del diseño (cambiados el 2026-12-13):
+    - brotes en celeste (`sky`) con borde **punteado**; malezas pasan de fucsia a ámbar (`amber`) con borde **continuo**, en `EventRow`, en la franja y en el resto del Radar;
+    - el aviso de uso responsable deja el fondo ámbar (`stone` con borde `amber-600`), para no confundirse con una fila de maleza;
+    - `tests/unit/radar-colors.test.ts`: recalcula, con los valores de `tailwindcss/theme.css`, la diferencia CIEDE2000 entre ámbar y celeste con visión normal, protanopía, deuteranopía y tritanopía, en claro y oscuro: al menos 8 en fondos y 30 en bordes y etiquetas (13.3);
+    - end-to-end: contraste de las filas de maleza y de brote en claro y oscuro, y bordes distintos (`border-style` continuo y punteado).
     - la fila con tono `sky`, el ícono `Sprout` y "Brote en tu terreno";
     - el contador de brotes;
     - `EmissionToast`, que agrupa "N brotes nuevos en tu terreno" y no tapa el menú;
@@ -247,7 +259,7 @@
     - Pruebas:
       - unitaria: el tope de 50 y la más antigua se descarta;
       - end-to-end: un brote de `github.com` desde la Lista de ejemplo, la notificación agrupada, el indicador visible desde otra vista y su nombre accesible, "Esperada" y el contraste.
-    - _Requirements: 4.6, 4.7, 4.11, 8.2, 8.4–8.6, 13.3, 15.8_
+    - _Requirements: 4.6, 4.7, 4.8, 4.11, 8.2, 8.4–8.6, 13.3, 15.4, 15.8_
 
 ## Fase 4: filtros y búsqueda
 
@@ -276,6 +288,11 @@
 ## Fase 5: detalle
 
 - [ ] 16. Detalle de un Evento
+  - **Punycode (4.12, de la revisión de UI/UX del 2026-12-13):**
+    - el servidor agrega `displayDomain` a cada maleza, con las etiquetas `xn--` traducidas con `domainToUnicode`;
+    - en el flujo, una maleza con punycode muestra `displayDomain` neutralizado y la etiqueta "Usa letras de otro alfabeto", nunca la forma `xn--`;
+    - en el detalle se muestran las dos formas neutralizadas, con el enlace a crt.sh y "Copiar" sobre la forma `xn--`;
+    - pruebas: unitaria de `displayDomain` (con y sin punycode, y con un punycode inválido, que se muestra tal cual); end-to-end de la fila y del detalle.
   - `GET /api/radar/session/[id]/event/[eventId]` (410 si ya salió de memoria) y `EventDetail`:
     - pausa el flujo y, al cerrar, lo reanuda si no estaba pausado;
     - muestra todos los dominios, el emisor, las fechas, el log y la hora;
@@ -292,7 +309,7 @@
   - Pruebas:
     - unitaria de la ruta: 200, 410 y 404 sin la cookie;
     - end-to-end: detalle, "Copiar", Evento sin memoria (con `page.route` devolviendo 410) y Hallazgo con 1.000 dominios.
-  - _Requirements: 8.3, 8.6, 9.1–9.7, 11.3, 12.5 (detalle)_
+  - _Requirements: 4.12, 8.3, 8.6, 9.1–9.7, 11.3, 12.5 (detalle)_
 
 ## Fase 6: flores protegidas
 

@@ -152,7 +152,7 @@ Solo se consulta información pública: el certificado que cualquier servidor HT
 1. WHEN el usuario abre la aplicación THEN el Sistema SHALL revisar todos los dominios de Mi lista.
 2. WHILE la aplicación permanece abierta THEN el Sistema SHALL volver a revisar Mi lista cada 6 horas.
 3. WHEN el usuario presiona "Revisar ahora" THEN el Sistema SHALL revisar de nuevo todos los dominios de Mi lista, respetando la caché del Requirement 5.
-4. WHEN se muestra cualquier vista THEN la Interfaz web SHALL indicar la fecha y hora de la última revisión.
+4. WHEN se muestra cualquier vista del jardín ("Jardín", "Lista", "Mis dominios" y "Guía") THEN la Interfaz web SHALL indicar la fecha y hora de la última revisión. La vista "Radar" no la muestra, porque no se refiere a sus datos (spec `cert-radar`, Requirement 13.6).
 
 ### Requirement 9: Seguridad de la API
 
