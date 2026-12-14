@@ -87,7 +87,7 @@ Siguen `structure.md`: código en inglés, componentes en `PascalCase.tsx` y el 
   `src/lib/client/radar-csv.ts`   Exportación de Hallazgos, reutilizando `csvCell` del MVP   14  
   `src/lib/radar/demo/generate.ts`   `generateDemoEvents(seed)`: arma las líneas del archivo demo, con el tipo de cada una solo para las pruebas   2.3  
   `scripts/generate-demo-events.ts`   Escribe el archivo demo con `generateDemoEvents`, siempre igual a partir de una semilla fija (mismo patrón que `scripts/check.ts` y `lib/checker/cli.ts`)   2.3  
-  `scripts/radar-validation.ts`   `npm run radar:validation-check` (formato, cantidades y repetidos, sin puntajes) y `npm run radar:validation-hash --reason "<motivo>"` (regenera la huella)   12.14, 12.16  
+  `scripts/radar-validation.ts`   `npm run radar:validation-check` (formato, cantidades y repetidos, sin puntajes) y `npm run radar:validation-hash -- --reason "<motivo>"` (regenera la huella)   12.14, 12.16  
   `data/radar/demo-events.jsonl`   Archivo demo generado (al menos 1.000 Eventos)   2.1, 2.3  
 
 ### Cambios en el MVP

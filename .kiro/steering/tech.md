@@ -40,7 +40,7 @@ inclusion: always
 Del Radar (cert-radar). Cada uno se agrega en la tarea que lo construye:
 
 - `npm run radar:demo-data`: genera el archivo del Modo demo (tarea 2).
-- `npm run radar:validation-check` y `npm run radar:validation-hash --reason "<motivo>"`: revisan el conjunto de validación y regeneran su huella (tarea 11).
+- `npm run radar:validation-check` y `npm run radar:validation-hash -- --reason "<motivo>"`: revisan el conjunto de validación y regeneran su huella (tarea 11).
 - `npm run test:perf`: pruebas de rendimiento del Radar, aparte de `npm test`, `npm run test:integration` y `npm run test:e2e` (tarea 23).
 
 ## Reglas

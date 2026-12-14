@@ -243,6 +243,7 @@ flowchart LR
   ```
 
   Cada línea es un certificado en JSON: sus dominios, el emisor, las fechas de validez y el log de origen. La hora de recepción no va en el archivo, porque el Modo demo usará la hora real. El archivo trae 1.000 certificados legítimos inventados, 68 imitaciones en `.example` o `.test`, que cubren las 6 señales de sospecha: 12 por cada señal de la (a) a la (d), 10 con la marca contenida sola y 10 con estructura anómala, emisiones para `github.com` y `wikipedia.org`, certificados con 1.000 dominios o más, dominios con HTML y 6 líneas con formato inválido. Siempre sale igual, y una prueba comprueba que el archivo guardado está al día.
+- **Conjuntos de prueba de la detección (`tests/fixtures/radar/`):** `dataset-tuning.json` es el conjunto con el que se eligieron los pesos. `dataset-validation.json` lo completa la dueña del proyecto siguiendo `VALIDACION.md`. `scripts/radar-validation.ts` (`npm run radar:validation-check` y `npm run radar:validation-hash -- --reason "<motivo>"`) revisa su formato sin calcular puntajes y guarda su huella en `dataset-validation.sha256`. Son herramientas de desarrollo: no forman parte de la app.
 - **Pruebas sin la Fuente CT real:** Vitest y Playwright arrancan con `CT_SOURCE_URL` vacía. Playwright, además, sube el cupo de conexiones por IP, porque abre el Radar muchas veces por minuto.
 
 ## Comando de terminal
@@ -325,4 +326,4 @@ Los resultados de las revisiones no se guardan: viven en memoria mientras la pes
 
 ---
 
-Última actualización: 2026-12-13 — Radar, tareas 9 y 10: Dominios oficiales verificados y conjunto de ajuste congelado
+Última actualización: 2026-12-13 — Radar, tarea 11: archivo del conjunto de validación y comandos `radar:validation-check` y `radar:validation-hash`

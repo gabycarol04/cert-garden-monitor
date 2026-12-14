@@ -17,6 +17,8 @@
     "check": "tsx scripts/check.ts",
     "screenshots": "tsx scripts/screenshots.ts",
     "radar:demo-data": "tsx scripts/generate-demo-events.ts",
+    "radar:validation-check": "tsx scripts/radar-validation.ts check",
+    "radar:validation-hash": "tsx scripts/radar-validation.ts hash",
     "lint": "eslint . && tsc --noEmit",
     "format": "prettier --write ."
   },

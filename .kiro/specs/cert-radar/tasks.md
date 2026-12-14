@@ -213,11 +213,11 @@
   - Si no se cumplen las metas, **detenerse y reportar** los dominios. No se ajustan los pesos.
   - _Requirements: 12.2, 12.15_
 
-- [ ] 11. Preparación del conjunto de validación (se detiene para la dueña del proyecto)
+- [x] 11. Preparación del conjunto de validación (se detiene para la dueña del proyecto). Hecha el 2026-12-13: falta que la dueña del proyecto complete el archivo
   - Preparar, **sin escribir ningún dominio**:
     - `tests/fixtures/radar/dataset-validation.json` vacío, con el formato del diseño;
     - `tests/fixtures/radar/VALIDACION.md` con las instrucciones: 25 imitaciones (al menos 5 por cada señal de la (a) a la (d), con su marca, solo en `.example` o `.test`, mezcla de "puras" y combinadas), 25 legítimos generales (con plurales y nombres parecidos a una marca) y ningún dominio repetido del conjunto de ajuste;
-    - `scripts/radar-validation.ts`, con `npm run radar:validation-check` (formato, cantidades, repetidos y terminaciones, sin calcular puntajes) y `npm run radar:validation-hash --reason "<motivo>"`;
+    - `scripts/radar-validation.ts`, con `npm run radar:validation-check` (formato, cantidades, repetidos y terminaciones, sin calcular puntajes) y `npm run radar:validation-hash -- --reason "<motivo>"`;
     - `tests/unit/radar-validation.test.ts`, que queda pendiente (`skip`) con el mensaje "Falta completar el conjunto de validación" mientras el archivo esté vacío.
   - Pruebas: `tests/unit/radar-validation-script.test.ts`:
     - `validation-check` detecta un repetido, una terminación no permitida y una cantidad insuficiente;
@@ -226,7 +226,7 @@
   - _Requirements: 12.14, 12.16_
 
 - [ ] 12. Prueba del conjunto de validación (cuando la dueña del proyecto lo complete)
-  - Correr `npm run radar:validation-check`. Generar la huella con `npm run radar:validation-hash --reason "Primera versión"`, en un commit propio que empiece con `test(radar): actualizar conjunto de validación` (sección "Candado" del diseño).
+  - Correr `npm run radar:validation-check`. Generar la huella con `npm run radar:validation-hash -- --reason "Primera versión"`, en un commit propio que empiece con `test(radar): actualizar conjunto de validación` (sección "Candado" del diseño).
   - Correr `radar-validation.test.ts`. Si falla, mostrar la tabla de dominios que fallaron y **detenerse**: no se ajustan pesos ni se cambia el conjunto sin aprobación.
   - Las demás tareas no dependen de esta y pueden avanzar mientras tanto.
   - _Requirements: 12.15, 12.16_
