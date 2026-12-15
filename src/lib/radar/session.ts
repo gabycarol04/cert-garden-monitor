@@ -1,10 +1,13 @@
 import { RADAR_FINDINGS_PER_SESSION, RADAR_FINDING_DOMAINS_KEPT, RADAR_SAMPLE_PER_S, RADAR_THRESHOLD_DEFAULT } from '@/lib/config/radar-limits';
 import type { Finding, RadarEvent, RadarMode, RadarSseEventName, RadarSseMessages, WatchlistEntry } from '@/types/radar';
+import { watchedHosts } from './detect/emission';
 
 /** Lo que una sesión usa para detectar (Requirement 10.9). Solo vive en memoria, dentro de la sesión. */
 export interface SessionConfig {
   watchlist: WatchlistEntry[];
   threshold: number;
+  /** Mi lista, ya validada; vacía si el usuario no tiene dominios (se usa la Lista de ejemplo, Requirement 8.1). */
+  myDomains: string[];
 }
 
 /** Copia de un Hallazgo para el detalle: hasta 100 dominios, más la cantidad total (Requirements 9.7 y 10.6). */
@@ -42,6 +45,8 @@ export class RadarSession {
   groupKey: string | null = null;
   /** Los últimos 500 Hallazgos de esta sesión (Requirement 10.6). */
   private readonly findings = new Map<string, StoredFinding>();
+  /** Hosts vigilados para las Emisiones inesperadas: Mi lista o la Lista de ejemplo, sin puerto (Requirement 8.1). */
+  watched: ReadonlySet<string>;
 
   constructor(
     readonly id: string,
@@ -51,8 +56,16 @@ export class RadarSession {
     /** Totales de la fuente al abrir la sesión, para contar desde ese momento (Requirement 4.6). */
     readonly totalAtOpen: number,
     readonly capacityDroppedAtOpen: number,
-    readonly config: SessionConfig = { watchlist: [], threshold: RADAR_THRESHOLD_DEFAULT },
-  ) {}
+    readonly config: SessionConfig = { watchlist: [], threshold: RADAR_THRESHOLD_DEFAULT, myDomains: [] },
+  ) {
+    this.watched = watchedHosts(config.myDomains);
+  }
+
+  /** Reemplaza Mi lista cuando el navegador la vuelve a enviar (Requirement 10.9). */
+  setMyDomains(myDomains: string[]): void {
+    this.config.myDomains = myDomains;
+    this.watched = watchedHosts(myDomains);
+  }
 
   /** Guarda un Hallazgo; por encima de 500 descarta el más antiguo. */
   storeFinding(finding: Finding, event: RadarEvent): void {

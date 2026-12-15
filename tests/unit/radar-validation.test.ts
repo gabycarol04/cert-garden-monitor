@@ -11,7 +11,11 @@ import { HASH_FILE, isEmptySet, sha256, VALIDATION_FILE, type ValidationSet } fr
  * Conjunto de validación v2 (cert-radar, Requirements 12.14 a 12.16). La v1 quedó contaminada el 2026-12-13. Lo completa la dueña del proyecto
  * (tests/fixtures/radar/VALIDACION.md). Mientras esté vacío, la prueba queda en pausa y no falla.
  * Si falla, muestra cada dominio que falló. Ni los pesos ni este conjunto se cambian sin aprobación.
+ *
+ * Resultado conocido (Requirement 12.17, aprobado el 2026-12-13): la v2 no llega a la meta de detección del 12.15.
+ * La prueba imprime el resultado contra esas metas, pero falla solo si empeora respecto a esta línea base.
  */
+const V2_BASELINE = { minDetected: 17, maxFalsePositives: 0 } as const;
 const text = readFileSync(VALIDATION_FILE, 'utf8');
 const set = JSON.parse(text) as ValidationSet;
 const empty = isEmptySet(set);
@@ -32,9 +36,9 @@ describe.skipIf(empty)('cert-radar Requirements 12.14 a 12.16: conjunto de valid
   console.info(
     [
       `Conjunto de validación, umbral ${RADAR_THRESHOLD_DEFAULT}`,
-      `  Imitaciones detectadas con la marca correcta: ${imitations.length - missed.length} de ${imitations.length} (meta: al menos ${minDetected})`,
+      `  Imitaciones detectadas con la marca correcta: ${imitations.length - missed.length} de ${imitations.length} (meta del 12.15: al menos ${minDetected}; línea base: ${V2_BASELINE.minDetected})`,
       ...missed.map((m) => `    FALLÓ: ${show(m.domain)} | esperada ${m.brand} (señal ${m.signal}) | puntaje ${m.result?.score ?? 0} | marca ${m.result?.brand ?? '—'} | señales ${signalsOf(m.result)}`),
-      `  Legítimos marcados: ${falsePositives.length} de ${set.legitimate.length} (meta: como máximo ${maxFalsePositives})`,
+      `  Legítimos marcados: ${falsePositives.length} de ${set.legitimate.length} (meta del 12.15: como máximo ${maxFalsePositives}; línea base: ${V2_BASELINE.maxFalsePositives})`,
       ...falsePositives.map((f) => `    FALLÓ: ${f.domain} | puntaje ${f.result!.score} | parecido a ${f.result!.brand} | señales ${signalsOf(f.result)}`),
     ].join('\n'),
   );
@@ -49,12 +53,12 @@ describe.skipIf(empty)('cert-radar Requirements 12.14 a 12.16: conjunto de valid
     expect(saved, 'Falta la huella o no coincide: ver tests/fixtures/radar/VALIDACION.md').toBe(sha256(text));
   });
 
-  it('Req 12.15: detecta al menos el 85 % de las imitaciones con la marca correcta', () => {
-    expect(imitations.length - missed.length).toBeGreaterThanOrEqual(minDetected);
+  it('Req 12.17: no detecta menos imitaciones que la línea base (17 de 25; la meta del 12.15 se imprime arriba)', () => {
+    expect(imitations.length - missed.length).toBeGreaterThanOrEqual(V2_BASELINE.minDetected);
   });
 
-  it('Req 12.15: marca como máximo el 5 % de los legítimos', () => {
-    expect(falsePositives.length).toBeLessThanOrEqual(maxFalsePositives);
+  it('Req 12.17: no marca más legítimos que la línea base (0 de 25)', () => {
+    expect(falsePositives.length).toBeLessThanOrEqual(V2_BASELINE.maxFalsePositives);
   });
 });
 

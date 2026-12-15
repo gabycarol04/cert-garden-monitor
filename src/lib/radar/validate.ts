@@ -1,4 +1,5 @@
 import { LIST_DOMAIN_LIMIT } from '@/lib/config/limits';
+import { parseTarget, targetKey } from '@/lib/domains/parse';
 import {
   RADAR_MAX_BRANDS,
   RADAR_MAX_OFFICIALS_PER_BRAND,
@@ -14,8 +15,8 @@ import type { CreateSessionBody, InvalidBody, RadarMode, WatchlistEntry } from '
  * Validación del cuerpo de `POST /api/radar/session` (cert-radar, Requirement 10.10).
  *
  * Aquí se revisan la forma y los límites de cantidad. Después, `api.ts` normaliza las marcas y los
- * Dominios oficiales con `radar-shared/watchlist.ts` (Requirements 6.3 y 6.8). La validación de Mi
- * lista con las reglas del MVP llega en la tarea 13.
+ * Dominios oficiales con `radar-shared/watchlist.ts` (Requirements 6.3 y 6.8). Mi lista se valida
+ * aquí con las reglas del MVP (`parseTarget` y `LIST_DOMAIN_LIMIT`).
  */
 
 /** Largos máximos de texto antes de normalizar, para no aceptar textos enormes. */
@@ -38,9 +39,41 @@ function parseWatchlist(value: unknown): WatchlistEntry[] | null {
   return result;
 }
 
+/**
+ * Mi lista con las reglas del MVP (Requirement 10.10): como máximo `LIST_DOMAIN_LIMIT` dominios, y
+ * cada uno válido según `parseTarget`. Devuelve las claves normalizadas (`host` o `host:puerto`).
+ */
 function parseDomains(value: unknown): string[] | null {
   if (!Array.isArray(value) || value.length > LIST_DOMAIN_LIMIT) return null;
-  return value.every((d) => isString(d) && d.length > 0 && d.length <= MAX_RAW_DOMAIN) ? (value as string[]) : null;
+  const result: string[] = [];
+  for (const d of value) {
+    if (!isString(d) || d.length === 0 || d.length > MAX_RAW_DOMAIN) return null;
+    const target = parseTarget(d);
+    if (!target) return null;
+    result.push(targetKey(target));
+  }
+  return [...new Set(result)];
+}
+
+export type UpdateParseResult = { ok: true; myDomains: string[] } | { ok: false; error: InvalidBody['error'] };
+
+/**
+ * Cuerpo de `PUT /api/radar/session/[id]` (Requirement 10.9). Por ahora solo cambia Mi lista; la
+ * Lista de vigilancia y el umbral llegan con el panel "Flores protegidas" (tarea 17) y el modo con
+ * la Fuente CT en vivo (tarea 19). Cualquier otro campo se rechaza.
+ */
+export function parseUpdateSessionBody(raw: string): UpdateParseResult {
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return { ok: false, error: 'invalid_body' };
+  }
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return { ok: false, error: 'invalid_body' };
+  const keys = Object.keys(value);
+  if (keys.length !== 1 || keys[0] !== 'myDomains') return { ok: false, error: 'invalid_body' };
+  const myDomains = parseDomains((value as Record<string, unknown>).myDomains);
+  return myDomains ? { ok: true, myDomains } : { ok: false, error: 'invalid_domains' };
 }
 
 export function isValidThreshold(value: unknown): value is number {

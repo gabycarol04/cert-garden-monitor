@@ -27,12 +27,16 @@ function Seed() {
 }
 
 /**
- * `weedShare`: qué parte de las filas visibles son malezas imitadoras. Esa misma parte de las
- * semillas se dibuja en fucsia, como mínimo una si hay alguna (Requirement 15.4).
+ * `weedShare` y `sproutShare`: qué parte de las filas visibles son malezas imitadoras y brotes en tu
+ * terreno. Esa misma parte de las semillas se dibuja en ámbar y en celeste, como mínimo una de cada
+ * tipo si hay alguno (Requirement 15.4).
  */
-export function SeedStrip({ eventsLast60s, weedShare = 0 }: { eventsLast60s: number; weedShare?: number }) {
+export function SeedStrip({ eventsLast60s, weedShare = 0, sproutShare = 0 }: { eventsLast60s: number; weedShare?: number; sproutShare?: number }) {
   const count = seedCount(eventsLast60s);
   const weedSeeds = weedShare > 0 ? Math.max(1, Math.round(count * weedShare)) : 0;
+  const sproutSeeds = sproutShare > 0 ? Math.min(count - weedSeeds, Math.max(1, Math.round(count * sproutShare))) : 0;
+  const kindOf = (i: number) => (i < weedSeeds ? 'weed' : i < weedSeeds + sproutSeeds ? 'sprout' : 'seed');
+  const colorOf = { weed: 'text-amber-600 dark:text-amber-400', sprout: 'text-sky-600 dark:text-sky-400', seed: 'text-stone-500 dark:text-stone-300' };
   return (
     <div
       aria-hidden="true"
@@ -42,8 +46,8 @@ export function SeedStrip({ eventsLast60s, weedShare = 0 }: { eventsLast60s: num
       {Array.from({ length: count }, (_, i) => (
         <span
           key={i}
-          data-seed={i < weedSeeds ? 'weed' : 'seed'}
-          className={`seed-drift absolute ${i < weedSeeds ? 'text-fuchsia-600 dark:text-fuchsia-400' : 'text-stone-500 dark:text-stone-300'}`}
+          data-seed={kindOf(i)}
+          className={`seed-drift absolute ${colorOf[kindOf(i)]}`}
           style={{
             // Posición fija si no hay animación; la animación la reemplaza mientras cruza.
             left: `${((i + 0.5) / count) * 100}%`,

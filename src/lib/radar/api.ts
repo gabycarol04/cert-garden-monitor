@@ -5,7 +5,7 @@ import type { CreateSessionResponse, InvalidBody } from '@/types/radar';
 import type { RadarHub } from './hub';
 import type { RadarOutgoing } from './session';
 import { clearSessionCookie, createSessionSecret, readSessionSecrets, sessionCookie } from './session-cookie';
-import { parseCreateSessionBody } from './validate';
+import { parseCreateSessionBody, parseUpdateSessionBody } from './validate';
 
 /**
  * Lógica de las rutas de sesión del Radar (cert-radar, sección "Transporte" del diseño).
@@ -55,9 +55,26 @@ export async function handleCreateSession(request: Request, hub: RadarHub): Prom
   const session = hub.openSession(initialMode(hub.liveAvailable, parsed.body.savedMode), secret, {
     watchlist: watchlist.watchlist,
     threshold: parsed.body.threshold,
+    myDomains: parsed.body.myDomains,
   });
   const body: CreateSessionResponse = { sessionId: session.id, mode: session.mode, liveAvailable: hub.liveAvailable };
   return json(body, 201, { 'Set-Cookie': sessionCookie(session.id, secret) });
+}
+
+/**
+ * `PUT /api/radar/session/[id]`: el navegador vuelve a enviar Mi lista cuando cambia (Requirement 10.9).
+ * Se valida con las mismas reglas que al crear la sesión (10.10). Si no es válida, la sesión sigue
+ * con la lista anterior.
+ */
+export async function handleUpdateSession(request: Request, sessionId: string, hub: RadarHub): Promise<Response> {
+  const session = hub.authorize(sessionId, readSessionSecrets(request.headers.get('cookie')));
+  if (!session) return notFound();
+  const raw = await readBodyLimited(request, RADAR_BODY_MAX_BYTES);
+  if (raw === null) return json({ error: 'invalid_body' } satisfies InvalidBody, 413);
+  const parsed = parseUpdateSessionBody(raw);
+  if (!parsed.ok) return json({ error: parsed.error } satisfies InvalidBody, 400);
+  hub.updateMyDomains(session.id, parsed.myDomains);
+  return new Response(null, { status: 204, headers: NO_STORE });
 }
 
 /** `DELETE /api/radar/session/[id]`: cierra la sesión y borra la cookie. */

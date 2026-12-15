@@ -1,5 +1,13 @@
 import { RADAR_CLIENT_PING_MS, RADAR_RETRY_DELAYS_S } from '@/lib/config/radar-limits';
-import type { CreateSessionBody, CreateSessionResponse, InvalidBody, RadarMode, RadarSseEventName, RadarSseMessages } from '@/types/radar';
+import type {
+  CreateSessionBody,
+  CreateSessionResponse,
+  InvalidBody,
+  RadarMode,
+  RadarSseEventName,
+  RadarSseMessages,
+  UpdateSessionBody,
+} from '@/types/radar';
 
 /**
  * Cliente del Radar en el navegador (cert-radar, Requirements 1.9 y 10.14; sección "Reconexión del
@@ -91,6 +99,30 @@ export class RadarClient {
     const id = this.sessionId;
     this.sessionId = null;
     if (id) void this.fetch(sessionUrl(id), { method: 'DELETE', keepalive: true, credentials: 'same-origin' }).catch(() => {});
+  }
+
+  /**
+   * Vuelve a enviar lo que cambió, por ejemplo Mi lista (Requirement 10.9). Sin sesión abierta no
+   * hace nada: la próxima conexión ya lee los valores del momento con `body()`. Si el servidor ya
+   * descartó la sesión (404), se trata como un corte.
+   */
+  update(patch: UpdateSessionBody): void {
+    const id = this.sessionId;
+    if (!id || this.stopped) return;
+    void this.fetch(sessionUrl(id), {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify(patch),
+    })
+      .then((res) => {
+        if (res.status === 404 && this.sessionId === id) {
+          this.closeSource();
+          this.sessionId = null;
+          this.scheduleRetry();
+        }
+      })
+      .catch(() => {});
   }
 
   private setInfo(patch: Partial<ConnectionInfo>): void {

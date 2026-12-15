@@ -234,26 +234,27 @@
   - 2026-12-13: la v1 (`dataset-validation.json`) quedó contaminada por los cambios de la tarea 7.4 y se conserva solo como registro. Se preparó `tests/fixtures/radar/dataset-validation-v2.json`, vacío y con el mismo formato. `radar:validation-check` y `radar-validation.test.ts` usan la v2, y el chequeo rechaza también los dominios de la v1.
   - _Requirements: 12.14, 12.16_
 
-- [ ] 12. Prueba del conjunto de validación v2 (cuando la dueña del proyecto lo complete)
+- [x] 12. Prueba del conjunto de validación v2. Hecha el 2026-12-13: 17 de 25 imitaciones y 0 de 25 legítimos, aceptado como resultado conocido (detección conservadora)
   - Correr `npm run radar:validation-check` sobre `tests/fixtures/radar/dataset-validation-v2.json`. Generar la huella (`dataset-validation-v2.sha256`) con `npm run radar:validation-hash -- --reason "Primera versión de la v2"`, en un commit propio que empiece con `test(radar): actualizar conjunto de validación` (sección "Candado" del diseño).
   - Correr `radar-validation.test.ts` con las metas del 12.15 (85 % y 5 %). Si falla, mostrar la tabla de dominios que fallaron y **detenerse**: no se ajustan pesos ni se cambia el conjunto sin aprobación.
   - Las demás tareas no dependen de esta y pueden avanzar mientras tanto.
-  - _Requirements: 12.15, 12.16_
+  - Resultado: no cumple la meta de detección (22 de 25). La dueña del proyecto lo aprobó como resultado conocido: los 8 dominios y sus causas están en el diseño ("Resultado conocido de la validación v2"), y `radar-validation.test.ts` falla solo si empeora respecto a esa línea base (12.17). La mejora queda en el roadmap del README, con una validación v3 nueva.
+  - _Requirements: 12.15, 12.16, 12.17_
 
 ## Fase 3: brotes en tu terreno
 
-- [ ] 13. Brotes en tu terreno
-  - [ ] 13.1 `src/lib/radar/detect/emission.ts`:
+- [x] 13. Brotes en tu terreno
+  - [x] 13.1 `src/lib/radar/detect/emission.ts`:
     - Mi lista, o la Lista de ejemplo (`EXAMPLE_DOMAINS`) si está vacía;
     - comparación sin el puerto;
     - comodines y subdominios;
     - regla de prioridad: si es un brote, no se calcula la sospecha.
     - Prueba: `tests/unit/radar-emission.test.ts`, con Eventos del Modo demo.
     - _Requirements: 8.1, 8.7, 12.4, 12.7_
-  - [ ] 13.2 Enviar Mi lista (`cgm.domains`) en el `POST`, y con `PUT` cada vez que cambie, también desde otra pestaña. El servidor la valida con `parseTarget` y `LIST_DOMAIN_LIMIT`.
+  - [x] 13.2 Enviar Mi lista (`cgm.domains`) en el `POST`, y con `PUT` cada vez que cambie, también desde otra pestaña. El servidor la valida con `parseTarget` y `LIST_DOMAIN_LIMIT`.
     - Prueba: listas inválidas dan 400 y no se abre la sesión.
     - _Requirements: 10.9, 10.10_
-  - [ ] 13.3 Interfaz. Colores según la sección "Colores" del diseño (cambiados el 2026-12-13):
+  - [x] 13.3 Interfaz. Colores según la sección "Colores" del diseño (cambiados el 2026-12-13):
     - brotes en celeste (`sky`) con borde **punteado**; malezas pasan de fucsia a ámbar (`amber`) con borde **continuo**, en `EventRow`, en la franja y en el resto del Radar;
     - el aviso de uso responsable deja el fondo ámbar (`stone` con borde `amber-600`), para no confundirse con una fila de maleza;
     - `tests/unit/radar-colors.test.ts`: recalcula, con los valores de `tailwindcss/theme.css`, la diferencia CIEDE2000 entre ámbar y celeste con visión normal, protanopía, deuteranopía y tritanopía, en claro y oscuro: al menos 8 en fondos y 30 en bordes y etiquetas (13.3);
@@ -262,7 +263,7 @@
     - el contador de brotes;
     - `EmissionToast`, que agrupa "N brotes nuevos en tu terreno" y no tapa el menú;
     - `cgm.radar.emissions`, con las últimas 50;
-    - "Esperada";
+    - "Esperada" y el historial de brotes (`SproutHistory`, debajo del flujo);
     - el indicador del menú, con su nombre accesible, también con el menú colapsado;
     - "Marcar todas como revisadas".
     - Pruebas:
@@ -272,7 +273,7 @@
 
 ## Fase 4: filtros y búsqueda
 
-- [ ] 14. Filtros en el navegador
+- [x] 14. Filtros en el navegador
   - "Solo hallazgos", que se recuerda en `cgm.radar.onlyFindings`. Filtro de emisor. Indicador de filtros activos y "Limpiar filtros". Los contadores no cambian al filtrar. Todo se puede usar con teclado.
   - Prueba end-to-end: cada filtro, recargar conserva "Solo hallazgos" y olvida el emisor, y los contadores no cambian.
   - _Requirements: 5.2–5.6, 11.3, 12.5 (filtros)_

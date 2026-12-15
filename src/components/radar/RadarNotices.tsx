@@ -9,12 +9,15 @@ import { useRadar } from './RadarProvider';
 
 const box = 'rounded-2xl border p-4';
 
-/** Aviso de uso responsable, siempre visible y con el término técnico (Requirements 10.4 y 15.9). */
+/**
+ * Aviso de uso responsable, siempre visible y con el término técnico (Requirements 10.4 y 15.9). Usa
+ * fondo gris con borde ámbar, para no confundirse con una fila de maleza (sección "Colores" del diseño).
+ */
 export function ResponsibleNotice() {
   const { t } = useI18n();
   return (
-    <p className={`${box} flex items-start gap-3 border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100`}>
-      <AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+    <p className={`${box} flex items-start gap-3 border-amber-600 bg-stone-100 text-stone-900 dark:border-amber-400 dark:bg-stone-800 dark:text-stone-100`}>
+      <AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden="true" />
       <span>{t.radar.responsible}</span>
     </p>
   );

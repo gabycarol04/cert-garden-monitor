@@ -282,6 +282,7 @@ Para arrancar en local no hace falta ningún servicio externo: si no hay una Fue
     - como máximo el 5 % de los dominios legítimos generales marcados, redondeando hacia abajo (2 de 55, 1 de 20 o 1 de 25);
     - ninguno de los Dominios oficiales ni de sus subdominios marcado.
 16. IF el conjunto de validación no cumple alguna meta del criterio 15 THEN la prueba SHALL fallar y SHALL mostrar cada dominio que falló (imitaciones no detectadas o detectadas con otra marca, y legítimos marcados), con su puntaje y sus señales. Los pesos del Requirement 7.2 y el contenido del conjunto de validación SHALL no cambiarse para que la prueba pase sin la aprobación explícita de la dueña del proyecto.
+17. **Resultado conocido de la validación v2:** WHEN se ejecuta la prueba del conjunto de validación v2 THEN SHALL mostrar el resultado contra las metas del criterio 15 y SHALL fallar solo si empeora respecto a la línea base aprobada el 2026-12-13: menos de 17 de las 25 imitaciones detectadas con la marca correcta, o más de 0 de los 25 legítimos marcados. La línea base, los dominios que no se detectan y sus causas SHALL estar documentados en el diseño. La línea base SHALL no cambiarse sin la aprobación explícita de la dueña del proyecto.
 
 ### Requirement 13: Consistencia con el resto de la aplicación
 

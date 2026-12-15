@@ -265,8 +265,8 @@ describe('cert-radar: RadarHub con el Modo demo real', () => {
 });
 
 describe('cert-radar Requirements 7.10, 4.2 y 12.9: malezas imitadoras por sesión', () => {
-  const paypalOnly = { watchlist: [{ brand: 'paypal', officials: ['paypal.com'] }], threshold: 70 };
-  const amazonOnly = { watchlist: [{ brand: 'amazon', officials: ['amazon.com'] }], threshold: 70 };
+  const paypalOnly = { watchlist: [{ brand: 'paypal', officials: ['paypal.com'] }], threshold: 70, myDomains: [] };
+  const amazonOnly = { watchlist: [{ brand: 'amazon', officials: ['amazon.com'] }], threshold: 70, myDomains: [] };
   const ofKind = (messages: RadarOutgoing[], event: string) => messages.filter((m) => m.kind === 'event' && m.event === event);
 
   function twoSessions(a = paypalOnly, b = amazonOnly) {
@@ -323,7 +323,7 @@ describe('cert-radar Requirements 7.10, 4.2 y 12.9: malezas imitadoras por sesi�
   });
 
   it('Req 6.11: una sesión con la Lista de vigilancia vacía no recibe malezas', () => {
-    const { source, a } = twoSessions({ watchlist: [], threshold: 70 });
+    const { source, a } = twoSessions({ watchlist: [], threshold: 70, myDomains: [] });
     source.emit(1, 'paypa1-login.example');
     expect(ofKind(a.messages, 'finding')).toHaveLength(0);
     expect(a.samples()).toBe(1);

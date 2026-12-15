@@ -306,7 +306,7 @@ test.describe('cert-radar Requirements 4.8, 4.9 y 7: malezas imitadoras', () => 
     await expect(feed(page)).not.toHaveAttribute('aria-live');
   });
 
-  test('Req 15.4: la franja muestra semillas fucsia cuando hay malezas', async ({ page }) => {
+  test('Req 15.4: la franja muestra semillas ámbar cuando hay malezas', async ({ page }) => {
     await skipIntro(page);
     await page.goto('/radar');
     await expect(weedRows(page).first()).toBeVisible({ timeout: 30_000 });

@@ -1,5 +1,5 @@
 'use client';
-import { AlertTriangle, Pause, Play } from 'lucide-react';
+import { AlertTriangle, Pause, Play, Sprout } from 'lucide-react';
 import { useState, type KeyboardEvent } from 'react';
 import { formatClock, type FeedRow } from '@/lib/client/radar-feed';
 import { DomainName } from '../DomainName';
@@ -12,46 +12,58 @@ type PauseReason = 'button' | 'hover' | 'focus';
 
 /**
  * Una fila del flujo: hora local, dominio principal, dominios adicionales y emisor (Requirement 4.1).
- * Una maleza imitadora se resalta con fucsia, un ícono de alerta, su etiqueta y la marca imitada, y
- * sus dominios se muestran neutralizados (Requirements 4.8, 4.9 y 7.7).
+ * Una maleza imitadora se resalta en ámbar con borde continuo, un ícono de alerta, su etiqueta y la
+ * marca imitada, y sus dominios se muestran neutralizados (Requirements 4.8, 4.9 y 7.7). Un brote en
+ * tu terreno se resalta en celeste con borde punteado, el ícono de un brote y su etiqueta (4.7 y 4.11).
  */
 function EventRow({ row, active, onFocus }: { row: FeedRow; active: boolean; onFocus: () => void }) {
   const { t, locale } = useI18n();
   const f = t.radar.feed;
   const { event, finding } = row;
   const weed = finding?.kind === 'suspicious' ? finding : null;
+  const sprout = finding?.kind === 'emission' ? finding : null;
+  const highlighted = weed !== null || sprout !== null;
   return (
     <li
       tabIndex={active ? 0 : -1}
       onFocus={onFocus}
       data-event-id={event.id}
-      data-kind={weed ? 'weed' : 'seed'}
+      data-kind={weed ? 'weed' : sprout ? 'sprout' : 'seed'}
       className={`grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 px-4 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-inset sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,16rem)] ${
         weed
-          ? 'border-l-4 border-fuchsia-600 bg-fuchsia-50 text-fuchsia-950 dark:border-fuchsia-400 dark:bg-fuchsia-950/50 dark:text-fuchsia-50'
-          : 'focus-visible:bg-emerald-50 dark:focus-visible:bg-emerald-950/40'
+          ? 'border-l-4 border-solid border-amber-600 bg-amber-50 text-amber-950 dark:border-amber-400 dark:bg-amber-950/50 dark:text-amber-50'
+          : sprout
+            ? 'border-l-4 border-dotted border-sky-600 bg-sky-50 text-sky-950 dark:border-sky-400 dark:bg-sky-950/50 dark:text-sky-50'
+            : 'focus-visible:bg-emerald-50 dark:focus-visible:bg-emerald-950/40'
       }`}
     >
-      <time dateTime={event.receivedAt} className={`font-mono text-sm tabular-nums ${weed ? '' : 'text-stone-600 dark:text-stone-400'}`}>
+      <time dateTime={event.receivedAt} className={`font-mono text-sm tabular-nums ${highlighted ? '' : 'text-stone-600 dark:text-stone-400'}`}>
         {formatClock(event.receivedAt, locale)}
       </time>
       <span className="min-w-0">
         {weed && (
-          <span className="mr-2 inline-flex items-center gap-1 text-sm font-semibold text-fuchsia-800 dark:text-fuchsia-200" data-testid="weed-label">
+          <span className="mr-2 inline-flex items-center gap-1 text-sm font-semibold text-amber-800 dark:text-amber-200" data-testid="weed-label">
             <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
             <MetaphorTerm help={t.radar.terms.weedHelp}>{t.radar.terms.weed}</MetaphorTerm>
             <span>· {t.radar.finding.looksLike(weed.brand)}</span>
           </span>
         )}
+        {sprout && (
+          <span className="mr-2 inline-flex items-center gap-1 text-sm font-semibold text-sky-800 dark:text-sky-200" data-testid="sprout-label">
+            <Sprout className="size-4 shrink-0" aria-hidden="true" />
+            <MetaphorTerm help={t.radar.terms.sproutHelp}>{t.radar.terms.sprout}</MetaphorTerm>
+            <span>· {t.radar.finding.forDomain(sprout.watched)}</span>
+          </span>
+        )}
         {/* Requirement 10.3: todo el contenido del Evento se muestra como texto. */}
         {weed ? <NeutralizedName domain={event.primaryDomain} className="font-medium" /> : <DomainName domain={event.primaryDomain} className="font-medium" />}
         {event.extraCount > 0 && (
-          <span className={`ml-2 text-sm ${weed ? '' : 'text-stone-600 dark:text-stone-400'}`} aria-label={f.moreLabel(event.extraCount)}>
+          <span className={`ml-2 text-sm ${highlighted ? '' : 'text-stone-600 dark:text-stone-400'}`} aria-label={f.moreLabel(event.extraCount)}>
             {f.more(event.extraCount)}
           </span>
         )}
       </span>
-      <span className={`col-start-2 truncate text-sm sm:col-start-auto ${weed ? '' : 'text-stone-600 dark:text-stone-400'}`} title={event.issuer}>
+      <span className={`col-start-2 truncate text-sm sm:col-start-auto ${highlighted ? '' : 'text-stone-600 dark:text-stone-400'}`} title={event.issuer}>
         <span className="sr-only">{f.issuer} </span>
         {event.issuer}
       </span>
@@ -64,7 +76,7 @@ function EventRow({ row, active, onFocus }: { row: FeedRow; active: boolean; onF
  * muestra una foto fija; los contadores siguen actualizándose. No tiene animaciones de
  * desplazamiento, así que cumple también con el movimiento reducido.
  */
-export function EventFeed() {
+export function EventFeed({ visible }: { visible?: (row: FeedRow) => boolean }) {
   const { t } = useI18n();
   const { rows } = useRadar();
   const f = t.radar.feed;
@@ -81,7 +93,9 @@ export function EventFeed() {
     setReasons(next);
   };
 
-  const shown = frozen ?? rows;
+  // Los filtros del navegador (Requirement 5) se aplican sobre lo recibido; los contadores no cambian.
+  const received = frozen ?? rows;
+  const shown = visible ? received.filter(visible) : received;
   const manual = reasons.has('button');
   const activeIndex = Math.min(active, Math.max(0, shown.length - 1));
 
@@ -120,8 +134,8 @@ export function EventFeed() {
         {f.keyboardHint}
       </p>
       {shown.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-stone-300 p-6 text-center text-stone-600 dark:border-stone-700 dark:text-stone-400">
-          {f.empty}
+        <p className="rounded-2xl border border-dashed border-stone-300 p-6 text-center text-stone-600 dark:border-stone-700 dark:text-stone-400" data-testid="feed-empty">
+          {received.length > 0 ? t.radar.filters.noMatches : f.empty}
         </p>
       ) : (
         <ol

@@ -10,7 +10,11 @@ import { useRadar } from './RadarProvider';
 export function FindingsAnnouncer() {
   const { t } = useI18n();
   const { announced } = useRadar();
-  const text = announced?.kind === 'suspicious' ? t.radar.finding.announceWeed(neutralize(announced.domain), announced.brand) : '';
+  const text = !announced
+    ? ''
+    : announced.kind === 'suspicious'
+      ? t.radar.finding.announceWeed(neutralize(announced.domain), announced.brand)
+      : t.radar.finding.announceSprout(announced.matched);
   return (
     <div aria-live="polite" aria-atomic="true" className="sr-only" data-testid="findings-announcer">
       {text}

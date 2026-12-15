@@ -20,8 +20,12 @@ describe('cert-radar Requirement 12.14: npm run radar:validation-check', () => {
     expect(check(validSet())).toEqual([]);
   });
 
-  it('Req 12.14: el archivo vacío que se entrega pide completar las cantidades', () => {
-    const errors = checkValidationSet(readFileSync(VALIDATION_FILE, 'utf8'), tuning);
+  it('Req 12.14: el conjunto v2 completado por la dueña del proyecto pasa la revisión', () => {
+    expect(checkValidationSet(readFileSync(VALIDATION_FILE, 'utf8'), tuning)).toEqual([]);
+  });
+
+  it('Req 12.14: un archivo vacío, con el formato, pide completar las cantidades', () => {
+    const errors = check({ version: 1, imitations: [], legitimate: [] });
     expect(errors).toContain('Faltan imitaciones: hay 0 y hacen falta 25.');
     expect(errors).toContain('Faltan legítimos: hay 0 y hacen falta 25.');
     expect(errors.filter((e) => e.startsWith('Faltan imitaciones de la señal'))).toHaveLength(4);

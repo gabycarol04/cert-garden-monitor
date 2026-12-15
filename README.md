@@ -183,6 +183,11 @@ Necesita internet, porque revisa los sitios reales, y el navegador de Playwright
 
 Next.js (App Router) · TypeScript · Tailwind CSS · Node.js `tls` · Vitest · Playwright
 
+## Roadmap
+
+- **Radar del jardín** (spec `cert-radar`): en construcción.
+- **Detectar más imitaciones en el Radar:** hoy la detección es conservadora. En la validación v2 encontró 17 de 25 imitaciones y no dio ninguna falsa alarma. La mejora prevista es ampliar la lista de palabras de engaño (por ejemplo `devoluciones`, `mensajes` y `recuperar`, entre otras) y medir el cambio con una validación v3 nueva, escrita sin conocer los pesos.
+
 ## Licencia
 
 [MIT](LICENSE) © Gaby

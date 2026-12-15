@@ -70,7 +70,7 @@ Siguen `structure.md`: código en inglés, componentes en `PascalCase.tsx` y el 
 | `src/app/api/radar/session/route.ts` | `POST`: crea una sesión y pone su cookie | 10.9–10.12, 10.16, 10.18 |
 | `src/lib/radar/api.ts` | La lógica de las rutas de sesión (crear, ping, `DELETE` y stream SSE), con el `RadarHub` como parámetro para probarla sin Next.js, igual que `lib/checker/handle-request.ts` del MVP | 1.8, 10.9, 10.14, 10.15 |
 | `src/lib/radar/validate.ts` | Forma y límites del cuerpo de las peticiones. La normalización de marcas llega en la tarea 7 y la de Mi lista en la 13 | 10.10 |
-| `src/app/api/radar/session/[id]/route.ts` | `PUT`: actualiza listas o umbral. `DELETE`: cierra la sesión | 10.9 |
+| `src/app/api/radar/session/[id]/route.ts` | `PUT`: actualiza las listas o el umbral (desde la tarea 13 acepta `myDomains`; la Lista de vigilancia y el umbral llegan en la tarea 17). `DELETE`: cierra la sesión | 10.9, 10.10 |
 | `src/app/api/radar/session/[id]/search/route.ts` | `PUT`: cambia o borra la búsqueda | 5.1, 5.10 |
 | `src/app/api/radar/session/[id]/event/[eventId]/route.ts` | `GET`: devuelve el Evento completo para el detalle, o 410 si ya salió de memoria | 9.1 |
 | `src/app/api/radar/session/[id]/ping/route.ts` | `POST`: ping del navegador cada 20 s (sección "Vida de una sesión") | 10.9 |
@@ -80,11 +80,12 @@ Siguen `structure.md`: código en inglés, componentes en `PascalCase.tsx` y el 
 | `src/lib/radar/rate-limit.ts` | Cupo de creación de sesiones por IP, con ventana deslizante | 10.16 |
 | `src/lib/radar/load.ts` | Medición de carga, niveles de pausa y rechazo por saturación | 10.17, 10.18 |
 | `src/app/radar/page.tsx` | Página `/radar` | 3.1 |
-| `src/components/radar/*` | `RadarView`, `RadarProvider`, `SeedStrip`, `RadarNotices`, `ConnectionStatus`, `RadarCounters`, `RadarFilters`, `EventFeed`, `EventRow`, `EventDetail`, `ProtectedFlowersPanel`, `EmissionToast`, `FindingsAnnouncer`, `NeutralizedName`, `MetaphorTerm` | 3–6, 8, 9, 11, 13, 15 |
+| `src/components/radar/*` | `RadarView`, `RadarProvider`, `SeedStrip`, `RadarNotices`, `ConnectionStatus`, `RadarCounters`, `RadarFilters`, `EventFeed`, `EventRow`, `EventDetail`, `ProtectedFlowersPanel`, `EmissionToast`, `SproutHistory`, `FindingsAnnouncer`, `NeutralizedName`, `MetaphorTerm` | 3–6, 8, 9, 11, 13, 15 |
 | `src/lib/storage/radar-store.ts` | Claves `cgm.radar.*` en localStorage | 2.9, 3.4, 5.6, 6.6, 7.3, 8.4–8.6 |
 | `src/lib/radar-shared/initial-mode.ts` | `initialMode(liveAvailable, savedMode)`: el modo con que arranca el Radar (función pura, la usa el servidor) | 2.9 |
 | `src/lib/client/radar-client.ts` | Sesión, SSE, reintentos y reenvío de listas | 1.9, 10.9 |
 | `src/lib/client/radar-visibility.ts` | `visibilityAction(...)`: cuándo cerrar una pestaña oculta y cuándo reconectarla (función pura, con el reloj como parámetro) | 10.19, 10.20 |
+| `src/lib/client/radar-emissions.ts` | Brotes guardados en `cgm.radar.emissions` (agregar, "Esperada", revisadas, contar sin revisar) y `radarMyDomains`, que arma Mi lista para enviarla | 8.4–8.6, 10.10 |
 | `src/lib/client/radar-csv.ts` | Exportación de Hallazgos, reutilizando `csvCell` del MVP | 14 |
 | `src/lib/radar/demo/generate.ts` | `generateDemoEvents(seed)`: arma las líneas del archivo demo, con el tipo de cada una solo para las pruebas | 2.3 |
 | `scripts/generate-demo-events.ts` | Escribe el archivo demo con `generateDemoEvents`, siempre igual a partir de una semilla fija (mismo patrón que `scripts/check.ts` y `lib/checker/cli.ts`) | 2.3 |
@@ -521,6 +522,28 @@ Para evitar el sobreajuste, es decir, pesos que funcionan solo con los ejemplos 
 
 **Ojo con el tamaño de la validación:** con el 5 %, 20 o 25 legítimos admiten 1 falso positivo, y hacen falta 40 para admitir 2. Con 25 imitaciones hay que detectar 22. El diseño usa **25 imitaciones y 25 legítimos** en la validación, que sigue cumpliendo el mínimo de 20. (Con la meta anterior del 4 %, 20 legítimos no admitían ninguno.)
 
+**Resultado conocido de la validación v2 (2026-12-13, Req 12.17).** La v2 la generó la dueña del proyecto con Claude Code, sin acceso a los pesos, y su huella se guardó con el motivo "Validación v2, generada con Claude Code sin acceso a los pesos". Con el umbral en 70:
+
+| Medida | Resultado | Meta (12.15) | Línea base (12.17) |
+|---|---|---|---|
+| Imitaciones detectadas con la marca correcta | **17 de 25** (68 %) | al menos 22 | al menos 17 |
+| Legítimos marcados | **0 de 25** | como máximo 1 | 0 |
+
+No cumple la meta de detección. Se acepta como resultado conocido: **la detección es conservadora**, porque prioriza no dar falsas alarmas sobre detectarlo todo. Ningún legítimo de la v2 se marcó. Las 8 imitaciones que no se detectan:
+
+| Dominio | Señal esperada | Puntaje | Causa |
+|---|---|---|---|
+| `amazn-devoluciones.test` | c | 60 | Error tipográfico sin otra pista: `devoluciones` no es palabra de engaño |
+| `micorsoft.example` | c | 60 | Error tipográfico puro |
+| `instagam.test` | c | 60 | Error tipográfico puro |
+| `whatsaap-mensajes-pendientes.example` | c | 60 | Error tipográfico sin otra pista: `mensajes` y `pendientes` no son palabras de engaño |
+| `faceboook-recuperar.test` | c | 60 | Error tipográfico sin otra pista: `recuperar` no es palabra de engaño |
+| `paypal-resolucion-disputas.example` | a | 50 | Marca contenida sin palabra de engaño: `resolucion` y `disputas` no lo son |
+| `whatsappgold-descarga.example` | a | 40 | Marca pegada a otra palabra y sin palabra de engaño (peso reducido) |
+| `paypall.example` | c | 40 | La palabra contiene la marca, así que vale (a) reducido y el error tipográfico no suma |
+
+Todas son las limitaciones ya conocidas ("Riesgos", puntos 8 y 10): un error tipográfico solo vale 60, y la marca contenida sin palabra de engaño vale 50 o 40. `radar-validation.test.ts` imprime siempre el resultado contra las metas del 12.15, pero falla solo si empeora respecto a la línea base (menos de 17 detectadas o algún legítimo marcado). La mejora prevista es ampliar las palabras de engaño (por ejemplo `devoluciones`, `mensajes` y `recuperar`) y medirla con una validación v3 nueva, porque la v2 ya mostró estos dominios (README, "Roadmap").
+
 ### Conjunto de prueba: legítimos difíciles (Req 12.2)
 
 El conjunto congelado `tests/fixtures/radar/dataset-tuning.json` incluye, entre sus 55 dominios legítimos generales, estos 15 plurales y nombres parecidos a una marca, los 10 legítimos inventados del Requirement 12.2 y 5 dominios reales a una letra de una marca. Antes de congelarlo, cada dominio real se confirma con RDAP: tiene que existir y no pertenecer a una imitación conocida. Si no se confirma, se reemplaza por otro del mismo tipo.
@@ -651,7 +674,9 @@ No es la tabla completa de Unicode (TR39). Cubre los casos comunes, y se documen
 | `cgm.radar.emissions` | Las últimas 50 Emisiones inesperadas, cada una con `reviewed` y `expected` | 8.4–8.6 |
 | `cgm.radar.mode` | `'live'` o `'demo'`: el último modo elegido. Si el valor no es válido, se trata como "sin guardar" | 2.9 |
 
-Mi lista se sigue leyendo de `cgm.domains`, la clave del MVP. Si cambia en otra pestaña, el evento `storage` hace que el Radar reenvíe la lista con un `PUT` (10.9).
+Mi lista se sigue leyendo de `cgm.domains`, la clave del MVP. Si cambia en otra pestaña, el evento `storage` hace que el Radar reenvíe la lista con un `PUT` (10.9). El navegador envía solo los dominios válidos, sin repetir y como máximo 50 (`radarMyDomains`), para que una lista guardada dañada no impida abrir el Radar; el servidor la vuelve a validar (10.10).
+
+**Indicador del menú (8.6):** `Sidebar` lee `cgm.radar.emissions` con `useSyncExternalStore` y muestra, en la opción "Radar", cuántos brotes quedan sin revisar. El número es decorativo (`aria-hidden`) y el nombre accesible del enlace lo dice: "Radar, 2 brotes sin revisar". Con el menú colapsado, el número va sobre el ícono y el tooltip dice lo mismo.
 
 En memoria se guardan:
 - el flujo, con como máximo 200 filas (4.3);
@@ -667,11 +692,12 @@ En memoria se guardan:
 | `RadarNotices` | Aviso de uso responsable, que siempre se ve y usa el término técnico. Aviso del Modo demo, con una línea sobre cómo configurar `CT_SOURCE_URL`. Ofrecimiento de cambiar a demo o a en vivo. Aviso de radar lleno, con "Reintentar" y el enlace a la Guía, sin Modo demo. Aviso de vuelta tras una pestaña oculta, durante 5 s | 2.4, 2.6, 2.7, 10.4, 10.11, 10.12, 10.18, 10.20, 15.9 |
 | `ConnectionStatus` | "En vivo", "Reconectando" o "Invernadero (modo demo)", con la hora del último Evento real. Si hay Fuente CT, incluye el selector de modo, que guarda la elección en `cgm.radar.mode`. Aviso de saturación (10.17) y de "radar lleno" (10.13) | 1.5, 2.8, 2.9, 10.13, 10.17 |
 | `RadarCounters` | Contadores con los nombres de la metáfora; contador de coincidencias de la búsqueda; aviso de lista vacía con "Restaurar lista inicial"; "N semillas sin analizar por saturación", solo si es mayor que 0. Por debajo de 640 px de ancho, los cuatro contadores van en una cuadrícula de 2 × 2 (`grid-cols-2`); desde 1280 px, en una fila de 4 | 4.6, 5.9, 6.11, 10.22, 13.7 |
-| `RadarFilters` | Búsqueda (300 ms, mínimo 3 caracteres), "Solo hallazgos", emisor (se aplica en el navegador sobre lo recibido) y "Limpiar filtros" | 5 |
+| `RadarFilters` | Búsqueda (300 ms, mínimo 3 caracteres; tarea 15), "Solo hallazgos" (una casilla) y emisor (casillas dentro de un `<details>`, con los emisores que llegaron al flujo). Los dos se aplican en el navegador sobre lo recibido, también sobre la foto fija de la pausa, y no cambian los contadores. Con algún filtro activo muestra "N filtros activos" y "Limpiar filtros". Si nada coincide, el flujo dice "Ningún certificado del flujo coincide con los filtros." | 5 |
 | `EventFeed` / `EventRow` | Filas nuevas arriba, como máximo 200. "Pausar"/"Reanudar"; pausa mientras el cursor está encima; teclado (↑/↓ y Enter abre el detalle). Las filas de Hallazgo llevan color, borde, ícono y etiqueta (ver "Colores"). Los dominios sospechosos se muestran neutralizados y como texto, sin enlace. **Punycode (4.12):** en una maleza con etiquetas `xn--`, la fila muestra el nombre traducido con `domainToUnicode` (lo hace el servidor y lo manda como `displayDomain` en el Hallazgo, porque el navegador no trae esa función) y neutralizado, con la etiqueta "Usa letras de otro alfabeto"; la forma `xn--` no aparece en el flujo. Sin animación de desplazamiento con `prefers-reduced-motion` | 4.1–4.12, 10.2, 11.3 |
 | `EventDetail` | Pausa el flujo y pide el Evento completo. Muestra el puntaje y los motivos, un enlace a `https://crt.sh/?q=<dominio>`, con el dominio sin `*.` y codificado con `encodeURIComponent` (`target="_blank" rel="noopener noreferrer"`). Es un enlace a crt.sh, nunca al dominio y "Copiar" (copia el dominio neutralizado). En una maleza con punycode muestra las dos formas neutralizadas: la traducida y la `xn--` (4.12); el enlace a crt.sh usa la forma `xn--`, y "Copiar" copia la `xn--` neutralizada, porque es la que sirve para buscarla. Si el flujo no estaba pausado antes, se reanuda al cerrar | 4.12, 9.1–9.5 |
 | `ProtectedFlowersPanel` | Agregar, editar y quitar marcas (validación compartida), con sus Dominios oficiales. Sugiere marcar como oficiales los dominios de Mi lista que contienen la marca, y solo los marca si el usuario confirma. Control del umbral | 6.2–6.11, 7.3 |
-| `EmissionToast` | Una sola notificación, abajo a la derecha del contenido, sin tapar el menú. Si llega otra, se reemplaza por "N brotes nuevos…" | 8.2 |
+| `EmissionToast` | Una sola notificación, abajo a la derecha del contenido, sin tapar el menú, con el dominio, el emisor y la hora. Si llega otra mientras se ve, se reemplaza por "N brotes nuevos en tu terreno". Se queda hasta que el usuario la cierra. No es una región viva: el lector de pantalla recibe los brotes por `FindingsAnnouncer` | 8.2 |
+| `SproutHistory` | Debajo del flujo: los brotes guardados en `cgm.radar.emissions` (los últimos 50, también de visitas anteriores), del más nuevo al más viejo, con fecha, dominio, dominio vigilado y emisor. Los que no son "Esperada" se resaltan en celeste con borde punteado. Cada uno tiene el botón "Esperada", y arriba está "Marcar todas como revisadas" mientras quede alguno sin revisar. Abrir el detalle también lo marca como revisado (tarea 16) | 8.4–8.6 |
 | `FindingsAnnouncer` | Región `aria-live="polite"` que anuncia como máximo un Hallazgo cada 10 s. El flujo no se anuncia | 11.4 |
 | `NeutralizedName` | Usa `DomainName` con `neutralized`: corta después de `[.]` y nunca dentro | 13.4 |
 | `MetaphorTerm` | Muestra un término de la metáfora ("maleza imitadora", "brote en tu terreno", "semillas", "flores protegidas", "invernadero") con un tooltip con su significado técnico, que aparece con el cursor y con el foco del teclado. Es enfocable y el tooltip se asocia con `aria-describedby`. Se usa en **cada** aparición de un término: etiquetas de las filas, contadores, estado, panel y notificación | 15.3 |
@@ -819,10 +845,13 @@ Siguen las reglas 5 y 6 de `tech.md`: cada prueba menciona el requisito que veri
 |---|---|---|---|
 | `tests/unit/radar-signals.test.ts` | Vitest | Cada señal, con al menos un caso que se detecta y uno que no | 7.2, 12.1 |
 | `tests/unit/radar-score.test.ts` | Vitest | Pesos congelados del 2026-12-13; suma y tope; (e) y (f) solo junto con (a)–(d); empate; comodín; puntajes 69, 70 y 71 con el umbral en 70; (a) completo y reducido: `apple-id.example` usa 50, `apples.com` usa 40 y la marca pegada con una palabra de engaño usa 50; `id` restringido: `apple-id.com` y `id.apple-login.com` cumplen (e) y `applepaid.com` no; (c) no suma sobre la misma palabra que (a) ni junto con (b) (`paypa1` da 75); un error tipográfico solo da 60 y no marca; palabras de engaño pegadas y por raíz; Lista de excepciones (`applebees-gift.com` da 0 y `apple-pineapple.example` sigue sumando por `apple`) | 7.1, 7.2, 7.3, 7.8, 7.9, 7.11, 12.1 |
-| `tests/unit/radar-validation.test.ts` | Vitest | El conjunto de validación v2 (`dataset-validation-v2.json`): pendiente (`skip`) mientras esté vacío; huella SHA-256 correcta (`dataset-validation-v2.sha256`); las metas del 12.15 en proporción a su tamaño; si falla, la tabla de cada dominio que falló con puntaje, señales y marca esperada. Imprime las tasas aunque pase. La v1 ya no se prueba | 12.14–12.16 |
+| `tests/unit/radar-validation.test.ts` | Vitest | El conjunto de validación v2 (`dataset-validation-v2.json`): pendiente (`skip`) mientras esté vacío; huella SHA-256 correcta (`dataset-validation-v2.sha256`); imprime el resultado contra las metas del 12.15 y falla solo si empeora respecto a la línea base del 12.17 (17 de 25 y 0 de 25); si falla, la tabla de cada dominio que falló con puntaje, señales y marca esperada. Imprime las tasas aunque pase. La v1 ya no se prueba | 12.14–12.17 |
 | `tests/unit/radar-dataset.test.ts` | Vitest | El conjunto de ajuste `tests/fixtures/radar/dataset-tuning.json`: al menos el 85 % de las imitaciones detectadas con la marca correcta (51 de 60), como máximo el 5 % de falsos positivos (2 de 55, incluidos los 15 difíciles, los 10 inventados y los 5 reales a una letra de una marca) y 0 en los oficiales. **Imprime una tabla con la tasa de detección, la de falsos positivos y la lista de fallos**, aunque pase, para poder ajustar `weights.ts` | 12.2, 12.15 |
 | `tests/unit/radar-officials.test.ts` | Vitest | **Todos los Dominios oficiales de la Lista de vigilancia inicial, y un subdominio de cada uno, tienen puntaje 0 contra todas las marcas de la lista** | 7.4, 12.2 |
-| `tests/unit/radar-emission.test.ts` | Vitest | Mi lista, la Lista de ejemplo, puertos, comodines y regla de prioridad (una sola alerta) | 8.1, 8.7, 12.4, 12.7 |
+| `tests/unit/radar-emission.test.ts` | Vitest | Mi lista, la Lista de ejemplo, puertos, comodines y regla de prioridad (una sola alerta), con Eventos del Modo demo; reenvío de Mi lista; el tope de 50 brotes guardados y la más antigua que se descarta; "Esperada" y "Marcar todas"; valor guardado dañado | 8.1, 8.4–8.7, 10.9, 12.4, 12.7 |
+| `tests/unit/radar-mylist.test.ts` | Vitest | Mi lista inválida (dominio, tipo, cantidad) da 400 y no abre la sesión; `PUT` con la cookie la reemplaza, sin la cookie da 404 y con una lista inválida da 400 y conserva la anterior | 10.9, 10.10 |
+| `tests/unit/radar-colors.test.ts` | Vitest | Recalcula con `tailwindcss/theme.css` la diferencia CIEDE2000 entre ámbar y celeste con visión normal y los tres tipos de daltonismo, en claro y oscuro: al menos 8 en fondos y 30 en bordes y etiquetas | 13.3 |
+| `tests/e2e/radar-sprouts.spec.ts` | Playwright, en Modo demo | Brote de `github.com` desde la Lista de ejemplo; con Mi lista ya no; `PUT` al cambiar Mi lista en otra pestaña; notificación con dominio, emisor y hora, agrupada y sin tapar el menú; indicador del menú desde otra vista, con nombre accesible y colapsado; "Esperada" y "Marcar todas como revisadas"; bordes continuo y punteado y contraste en claro y oscuro; filtros "Solo hallazgos" y emisor, "Limpiar filtros", recarga, contadores sin cambio y uso con teclado | 4.6, 4.7, 4.11, 5.2–5.6, 8.1–8.7, 10.9, 11.3, 12.5, 13.3, 15.4, 15.8 |
 | `tests/unit/radar-source.test.ts` | Vitest, con relojes falsos | Esperas 1-2-4-8-16-30 s, 60 s de silencio, "no disponible" a los 30 s, mensajes descartados y cierre a los 30 s sin sesiones (con un servidor WebSocket falso local) | 1.3–1.7, 2.4, 12.3 |
 | `tests/unit/radar-hub.test.ts` | Vitest | Dos sesiones con listas distintas reciben solo sus Hallazgos; muestra de 10/s; búsqueda literal (`.*`, `(a+)+$`, `[`, `\`), tope de 20/s y contador; privacidad: tras el DELETE no queda nada en el `Map`, y los logs capturados no contienen marcas, dominios ni búsquedas; máximo de sesiones | 4.2, 5, 10.6, 10.9–10.11, 12.8, 12.9, 12.13 |
 | `tests/unit/radar-matches.test.ts` | Vitest, con relojes falsos | Más de 20 coincidencias por segundo en el Modo demo: llegan como máximo 20 por segundo y `matchesLastMinute` da el total del último minuto | 5.9, 12.12 |

@@ -8,6 +8,7 @@ import {
   readRadarEnvLimits,
 } from '@/lib/config/radar-limits';
 import type { Counters, EventSummary, Finding, RadarEvent, RadarMode } from '@/types/radar';
+import { findEmission } from './detect/emission';
 import { prepareEvent, type PreparedDomain } from './detect/prepare';
 import { bestSuspicion, compileWatchlist, isSuspicious, type CompiledBrand, type Suspicion } from './detect/score';
 import { createRadarLogger, type RadarLogger } from './log';
@@ -263,6 +264,14 @@ export class RadarHub {
     return this.sessions.get(sessionId);
   }
 
+  /** Reemplaza Mi lista de una sesión (Requirement 10.9). Devuelve false si la sesión no existe. */
+  updateMyDomains(sessionId: string, myDomains: string[]): boolean {
+    const session = this.sessions.get(sessionId);
+    if (!session) return false;
+    session.setMyDomains(myDomains);
+    return true;
+  }
+
   private onEvent(subscribers: ReadonlySet<string>, counters: CounterWindow, event: RadarEvent): void {
     const now = this.deps.now();
     counters.add(now);
@@ -274,6 +283,15 @@ export class RadarHub {
     for (const id of subscribers) {
       const session = this.sessions.get(id);
       if (!session?.attached) continue;
+      // Regla de prioridad (Requirement 8.7): si es un brote en tu terreno, no se calcula la sospecha.
+      const emission = findEmission(event.domains, session.watched);
+      if (emission) {
+        summary ??= summarize(event);
+        const finding: Finding = { kind: 'emission', event: summary, ...emission };
+        session.storeFinding(finding, event);
+        session.send('finding', finding);
+        continue;
+      }
       if (session.groupKey) {
         let suspicion = byGroup.get(session.groupKey);
         if (suspicion === undefined) {

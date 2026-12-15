@@ -55,7 +55,10 @@ flowchart TD
   V -->|/radar| RV[RadarView]
   RV --> RP[RadarProvider<br/>conexión de esta pestaña]
   RP --> RC[lib/client/radar-client.ts]
-  RV --> RVC[SeedStrip · avisos · ConnectionStatus<br/>RadarCounters · EventFeed]
+  RV --> RVC[SeedStrip · avisos · ConnectionStatus<br/>RadarCounters · RadarFilters · EventFeed<br/>SproutHistory · EmissionToast]
+  RP --> ES[("cgm.radar.emissions")]
+  RVC --> ES
+  ES --> SB[Sidebar: indicador de brotes]
   V -->|/guia| GU[GuideView]
   GV --> PC[PlantCard / LoadingCard]
   GV --> CD[CertDetail]
@@ -70,7 +73,7 @@ flowchart TD
 - **`AppShell`:** la estructura común: menú, barra superior y contenido. Como no se vuelve a montar al cambiar de pantalla, los resultados se conservan y no se vuelven a pedir.
 - **`I18nProvider`:** guarda el idioma (español o inglés) y entrega los textos de `lib/i18n/es.ts` o `en.ts`.
 - **`GardenProvider`:** guarda Mi lista y los resultados de la última revisión. Revisa al abrir la aplicación, cada 6 horas, al pulsar "Revisar ahora" y al agregar dominios. Si Mi lista está vacía, usa la Lista de ejemplo.
-- **`Sidebar`:** el menú lateral. Las opciones salen de `lib/client/views.ts`, así que para agregar una vista basta con sumar una entrada allí.
+- **`Sidebar`:** el menú lateral. Las opciones salen de `lib/client/views.ts`, así que para agregar una vista basta con sumar una entrada allí. La opción "Radar" muestra cuántos brotes en tu terreno quedan sin revisar, leídos de `cgm.radar.emissions`, desde cualquier vista y también con el menú colapsado; su nombre accesible lo dice ("Radar, 2 brotes sin revisar").
 - **`TopBar`:** el título (el de la vista, o su `titleKey` si es distinto del nombre del menú, como "Radar del jardín"), la última revisión, el botón "Revisar ahora", el selector de idioma y el botón de modo.
 - **Vistas:**
   - **`GardenView`:** el jardín. Ordena las plantas de la más urgente a la más sana.
@@ -83,8 +86,11 @@ flowchart TD
   - **`GuideView`:** la explicación de los estados y un jardín de muestra con datos simulados (`lib/client/sample-garden.ts`).
   - **`RadarView`** (`/radar`, spec `cert-radar`): el Invernadero. `RadarProvider` solo existe mientras la vista está abierta, así que la conexión con el servidor se abre al entrar y se cierra al salir o al cerrar la pestaña.
     - **`radar-client.ts`:** crea la sesión, abre el stream, manda el ping cada 20 segundos (lo disparan los contadores que llegan cada segundo, con un temporizador de respaldo), reconecta con 1, 2, 4, 8, 16 y luego 30 segundos, y al salir manda el `DELETE` con `keepalive`.
-    - **De arriba hacia abajo:** la franja de semillas (`SeedStrip`, decorativa y quieta con movimiento reducido), el aviso de uso responsable, el aviso del Modo demo, la explicación de la primera visita (se recuerda en `cgm.radar.introDismissed`), el estado de la conexión (`ConnectionStatus`), los contadores (`RadarCounters`) y el flujo (`EventFeed`).
-    - **`EventFeed`:** como máximo 200 filas, las nuevas arriba (`pushRow` en `lib/client/radar-feed.ts`). Se pausa con el botón, con el cursor encima o con el foco del teclado, mostrando una foto fija mientras los contadores siguen. Las flechas recorren las filas.
+    - **De arriba hacia abajo:** la franja de semillas (`SeedStrip`, decorativa y quieta con movimiento reducido; ámbar para malezas y celeste para brotes), el aviso de uso responsable (gris con borde ámbar), el aviso del Modo demo, la explicación de la primera visita (se recuerda en `cgm.radar.introDismissed`), el estado de la conexión (`ConnectionStatus`), los contadores (`RadarCounters`), los filtros (`RadarFilters`), el flujo (`EventFeed`) y el historial de brotes (`SproutHistory`).
+    - **Mi lista en el Radar:** `RadarProvider` envía Mi lista (`cgm.domains`, solo los dominios válidos y como máximo 50, con `radarMyDomains` de `lib/client/radar-emissions.ts`) al crear la sesión. Si cambia, también desde otra pestaña, la reenvía con `PUT /api/radar/session/<id>`. Con Mi lista vacía, el servidor usa la Lista de ejemplo.
+    - **Brotes en tu terreno:** cada brote se suma al contador, se guarda en `cgm.radar.emissions` (las últimas 50, con `addEmission`) y abre una sola notificación (`EmissionToast`, abajo a la derecha, lejos del menú); si llega otro con la notificación visible, se agrupa en "N brotes nuevos en tu terreno". `SproutHistory` muestra los guardados, también de visitas anteriores, con "Esperada" y "Marcar todas como revisadas".
+    - **`RadarFilters`:** "Solo hallazgos" (se recuerda en `cgm.radar.onlyFindings`) y el emisor (solo mientras la vista está abierta). Filtran en el navegador lo que ya llegó, sin pedir nada al servidor, así que los contadores no cambian.
+    - **`EventFeed`:** como máximo 200 filas, las nuevas arriba (`pushRow` en `lib/client/radar-feed.ts`). Se pausa con el botón, con el cursor encima o con el foco del teclado, mostrando una foto fija mientras los contadores siguen. Las flechas recorren las filas. Las malezas van en ámbar con borde continuo y los brotes en celeste con borde punteado, cada uno con su ícono y su etiqueta.
     - **`MetaphorTerm`:** cada término de la metáfora (semillas, malezas imitadoras, brotes en tu terreno, invernadero) muestra su significado técnico con el cursor o con el foco.
 - **`PlantCard` y `LoadingCard`:** la tarjeta de cada dominio. Todas tienen la misma estructura y la misma altura:
   - el dibujo;
@@ -189,14 +195,15 @@ flowchart LR
     S-->>B: 201 { sessionId, mode, liveAvailable } + cookie cgm_radar
     B->>S: GET /session/<id>/stream (con la cookie)
     S->>H: comprobar el secreto y conectar el stream
-    H-->>B: ready, sample (≤ 10/s), counters (1/s), latido (15 s)
+    H-->>B: ready, finding, sample (≤ 10/s), counters (1/s), latido (15 s)
+    B->>S: PUT /session/<id> { myDomains } (cuando cambia Mi lista)
     B->>S: POST /session/<id>/ping (renueva la cookie)
     B->>S: DELETE /session/<id> (cierra y borra la cookie)
   ```
 
-  - **Cookie de sesión (`session-cookie.ts`):** al crear la sesión, el servidor manda un secreto aleatorio de 128 bits en la cookie `cgm_radar`, que es `HttpOnly`, `Secure` y `SameSite=Strict`, y vale solo para la ruta de esa sesión. Las URLs llevan el identificador público, que sin la cookie no sirve: el stream, el ping y el `DELETE` responden 404. Así el secreto nunca queda en los registros de acceso.
+  - **Cookie de sesión (`session-cookie.ts`):** al crear la sesión, el servidor manda un secreto aleatorio de 128 bits en la cookie `cgm_radar`, que es `HttpOnly`, `Secure` y `SameSite=Strict`, y vale solo para la ruta de esa sesión. Las URLs llevan el identificador público, que sin la cookie no sirve: el stream, el ping, el `PUT` y el `DELETE` responden 404. Así el secreto nunca queda en los registros de acceso.
   - **Stream SSE:** sale sin compresión (`Cache-Control: no-cache, no-transform`) y empieza con 2 KB de relleno para Safari. Si el navegador lo cierra, la sesión se borra en el acto. Si una sesión no conecta su stream en 10 segundos, también se borra.
-  - **Validación (`validate.ts`):** por ahora, la forma y los límites de cantidad de las listas, el umbral (50 a 95, de 5 en 5), el modo y la búsqueda (3 a 100 caracteres). Un cuerpo de más de 384 KB recibe 413. El servidor todavía no guarda las listas: se usan desde la tarea 8.
+  - **Validación (`validate.ts`):** la forma y los límites de cantidad de las listas, Mi lista con las reglas del MVP (`parseTarget` y como máximo 50 dominios), el umbral (50 a 95, de 5 en 5), el modo y la búsqueda (3 a 100 caracteres). Un cuerpo de más de 384 KB recibe 413. Por ahora el `PUT` solo acepta `myDomains`: la Lista de vigilancia y el umbral llegan con el panel "Flores protegidas".
   - **Modo inicial (`radar-shared/initial-mode.ts`):** sin Fuente CT, la sesión es siempre en Modo demo.
 - **Detección de malezas imitadoras (`lib/radar/detect/*` y `lib/radar-shared/*`):**
 
@@ -207,6 +214,9 @@ flowchart LR
     PR --> SC["score.ts<br/>una vez por grupo de Lista de vigilancia"]
     SG["signals.ts<br/>señales a–f"] --> SC
     W["weights.ts<br/>pesos congelados"] --> SC
+    EV --> EM["emission.ts<br/>¿es de Mi lista o un subdominio?<br/>(por sesión, antes que la sospecha)"]
+    EM -->|"sí"| FE["finding emission → solo a esa sesión"]
+    EM -->|"no"| SC
     SC -->|"puntaje ≥ umbral de la sesión"| F["finding → solo a esa sesión"]
     SC -->|"no"| S["sample (cupo de 10/s)"]
   ```
@@ -215,8 +225,9 @@ flowchart LR
   - **Reglas vigentes (2026-12-13):** `weights.ts` guarda los pesos: marca contenida 50, o 40 si está pegada a otra palabra y el dominio no tiene ninguna palabra de engaño; sustitución 75; error tipográfico 60, que solo no alcanza el umbral de 70 y no suma junto con la sustitución por el mismo cambio de letra; IDN 85; palabras de engaño +25; estructura +15. Las 26 palabras de engaño se buscan también pegadas a otras palabras y por su raíz (`verif` encuentra verificacion y verified).
   - **Lista de excepciones (`exceptions.ts`):** palabras reales que contienen una marca, como `pineapple`, `applebees`, `amazonas` o `googly`. `prepare.ts` las tapa con `*` antes de buscar la marca, así que no suman para la marca contenida, la sustitución ni el error tipográfico. El resto del dominio se sigue analizando. Para ampliarla basta con agregar la palabra en ese archivo.
   - **Grupos:** las sesiones con la misma Lista de vigilancia (mismas marcas en el mismo orden y mismos Dominios oficiales) comparten el cálculo. Cada sesión aplica su propio umbral.
-  - **Hallazgos:** cada sesión guarda sus últimos 500, con hasta 100 dominios cada uno, para el detalle (tarea 16).
-  - **En pantalla:** la fila de una maleza va en fucsia, con un ícono de alerta, "Maleza imitadora · Parecida a <marca>" y el dominio neutralizado (`NeutralizedName`, que usa `DomainName` con la opción `neutralized`). `FindingsAnnouncer` anuncia al lector de pantalla como máximo una maleza cada 10 segundos.
+  - **Brotes en tu terreno (`emission.ts`):** para cada sesión, el conjunto vigilado es Mi lista, o la Lista de ejemplo si está vacía, sin el puerto. Un dominio del certificado coincide si es igual a uno vigilado o es un subdominio suyo (un comodín `*.ejemplo.com` cuenta como subdominio). Si coincide, el certificado es un brote y no se calcula la sospecha, así que da una sola alerta (regla de prioridad).
+  - **Hallazgos:** cada sesión guarda sus últimos 500, malezas y brotes, con hasta 100 dominios cada uno, para el detalle (tarea 16).
+  - **En pantalla:** la fila de una maleza va en ámbar con borde continuo, con un ícono de alerta, "Maleza imitadora · Parecida a <marca>" y el dominio neutralizado (`NeutralizedName`, que usa `DomainName` con la opción `neutralized`). `FindingsAnnouncer` anuncia al lector de pantalla como máximo una maleza cada 10 segundos.
 - **Modo demo y `RadarHub` (solo servidor):**
 
   ```mermaid
@@ -315,7 +326,7 @@ La interfaz traduce los estados y los errores usando sus códigos, así que el i
 
 ## Qué se guarda en el navegador
 
-Todo se guarda en `localStorage` (`lib/storage/local-store.ts`). Nada se envía a un servidor.
+Todo se guarda en `localStorage` (`lib/storage/local-store.ts` y `radar-store.ts`). Lo único que sale del navegador es Mi lista, que el Radar envía a su propio servidor mientras la vista está abierta, y que el servidor solo guarda en memoria durante esa conexión.
 
 | Clave | Qué guarda |
 |---|---|
@@ -324,9 +335,11 @@ Todo se guarda en `localStorage` (`lib/storage/local-store.ts`). Nada se envía 
 | `cgm.locale` | El idioma elegido (`es` o `en`) |
 | `cgm.theme` | El modo elegido (`light` o `dark`); si no existe, se sigue el del sistema |
 | `cgm.radar.introDismissed` | Si ya se cerró la explicación de la primera visita del Radar |
+| `cgm.radar.emissions` | Los últimos 50 brotes en tu terreno, cada uno con "revisado" y "Esperada" |
+| `cgm.radar.onlyFindings` | Si el filtro "Solo hallazgos" del Radar está activo |
 
 Los resultados de las revisiones no se guardan: viven en memoria mientras la pestaña está abierta.
 
 ---
 
-Última actualización: 2026-12-13 — Radar: Lista de excepciones (`exceptions.ts`), pesos y palabras de engaño nuevos, y conjunto de validación v2
+Última actualización: 2026-12-13 — Radar, tareas 13 y 14: brotes en tu terreno (`emission.ts`, `PUT` de Mi lista, notificación, historial e indicador del menú), colores ámbar y celeste, y filtros del flujo
