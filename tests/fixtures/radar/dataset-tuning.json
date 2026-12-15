@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "Conjunto de ajuste del Requirement 12.2 de cert-radar: el borrador con el que se eligieron los pesos. Congelado el 2026-12-13. Los legítimos reales se confirmaron con RDAP ese día; los inventados no se confirman.",
+  "description": "Conjunto de ajuste del Requirement 12.2 de cert-radar: el borrador con el que se eligieron los pesos. Congelado el 2026-12-13. Los legítimos reales se confirmaron con RDAP ese día; los inventados no se confirman. Ampliado el 2026-12-13, con aprobación de la dueña del proyecto: 10 imitaciones con la marca pegada a otra palabra y 5 legítimos reales a una letra de una marca.",
   "frozenAt": "2026-12-13",
   "imitations": [
     {
@@ -252,6 +252,66 @@
       "domain": "xn--ypl-5cdc6g.secure-login.example",
       "brand": "paypal",
       "signal": "d"
+    },
+    {
+      "domain": "netflixcuenta-renovar.test",
+      "brand": "netflix",
+      "signal": "a",
+      "note": "marca pegada a otra palabra (agregada el 2026-12-13)"
+    },
+    {
+      "domain": "appleidsoporte.example",
+      "brand": "apple",
+      "signal": "a",
+      "note": "marca pegada a otra palabra (agregada el 2026-12-13)"
+    },
+    {
+      "domain": "googledocs-compartir.test",
+      "brand": "google",
+      "signal": "a",
+      "note": "marca pegada a otra palabra (agregada el 2026-12-13)"
+    },
+    {
+      "domain": "amazonpedidos-envio.example",
+      "brand": "amazon",
+      "signal": "a",
+      "note": "marca pegada a otra palabra (agregada el 2026-12-13)"
+    },
+    {
+      "domain": "facebookseguridad.test",
+      "brand": "facebook",
+      "signal": "a",
+      "note": "marca pegada a otra palabra (agregada el 2026-12-13)"
+    },
+    {
+      "domain": "whatsappgratis-oferta.example",
+      "brand": "whatsapp",
+      "signal": "a",
+      "note": "marca pegada a otra palabra (agregada el 2026-12-13)"
+    },
+    {
+      "domain": "instagramlogin.example",
+      "brand": "instagram",
+      "signal": "a",
+      "note": "marca pegada a otra palabra (agregada el 2026-12-13)"
+    },
+    {
+      "domain": "microsoftteams-invitacion.test",
+      "brand": "microsoft",
+      "signal": "a",
+      "note": "marca pegada a otra palabra (agregada el 2026-12-13)"
+    },
+    {
+      "domain": "paypalreembolso.test",
+      "brand": "paypal",
+      "signal": "a",
+      "note": "marca pegada a otra palabra (agregada el 2026-12-13)"
+    },
+    {
+      "domain": "mifacebookcuentas.example",
+      "brand": "facebook",
+      "signal": "a",
+      "note": "marca pegada a otra palabra (agregada el 2026-12-13)"
     }
   ],
   "legitimate": [
@@ -464,6 +524,31 @@
     {
       "domain": "dropbox.com",
       "kind": "general"
+    },
+    {
+      "domain": "appie.nl",
+      "kind": "hard",
+      "note": "a una letra de \"apple\": la l cambiada por i (Appie, la app del supermercado neerlandés Albert Heijn). RDAP rdap.org, 2026-12-13: registrador KPN B.V., registrado el 1999-09-07."
+    },
+    {
+      "domain": "appel.nl",
+      "kind": "hard",
+      "note": "a una letra de \"apple\": dos letras intercambiadas (Appèl, empresa familiar neerlandesa de catering). RDAP rdap.org, 2026-12-13: registrador Realtime Register, registrado el 1999-05-20."
+    },
+    {
+      "domain": "goole-tc.gov.uk",
+      "kind": "hard",
+      "note": "la palabra \"goole\" está a una letra de \"google\" (Goole Town Council, ayuntamiento de Goole, Inglaterra). RDAP rdap.org, 2026-12-13: registrador Vision ICT Ltd, registrado el 2018-08-15."
+    },
+    {
+      "domain": "goole-on-the-web.org.uk",
+      "kind": "hard",
+      "note": "la palabra \"goole\" está a una letra de \"google\" (sitio comunitario sobre la ciudad de Goole). RDAP rdap.org, 2026-12-13: registrador Miss Group Ltd, registrado el 2001-10-16."
+    },
+    {
+      "domain": "amazin.nl",
+      "kind": "hard",
+      "note": "a una letra de \"amazon\" (Amazin, agencia neerlandesa de publicidad en marketplaces; no es de Amazon). RDAP rdap.org, 2026-12-13: registrador team.blue nl B.V., registrado el 2009-03-27."
     }
   ]
 }
