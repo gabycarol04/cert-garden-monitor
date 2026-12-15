@@ -1,7 +1,10 @@
 'use client';
-import { AlertTriangle, Languages, Pause, Play, Sprout } from 'lucide-react';
+import { AlertTriangle, Download, Languages, Pause, Play, Sprout } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { buildRadarCsv } from '@/lib/client/radar-csv';
 import { formatClock, type FeedRow } from '@/lib/client/radar-feed';
+import { downloadFile, fileDate } from '@/lib/client/report';
+import { emissionsStore } from '@/lib/storage/radar-store';
 import { DomainName } from '../DomainName';
 import { EventDetail } from './EventDetail';
 import { useI18n } from '../I18nProvider';
@@ -94,8 +97,11 @@ function EventRow({ row, active, onFocus, onOpen }: { row: FeedRow; active: bool
  */
 export function EventFeed({ visible }: { visible?: (row: FeedRow) => boolean }) {
   const { t } = useI18n();
-  const { rows } = useRadar();
+  const { rows, findings } = useRadar();
   const f = t.radar.feed;
+  // Requirement 14.1: los Hallazgos de esta vista y los brotes guardados, en el idioma elegido.
+  const exportCsv = () =>
+    downloadFile(`${t.radar.csv.fileName}-${fileDate(new Date())}.csv`, buildRadarCsv(findings, emissionsStore.get(), t), 'text/csv;charset=utf-8');
   const [reasons, setReasons] = useState<ReadonlySet<PauseReason>>(new Set());
   const [frozen, setFrozen] = useState<FeedRow[] | null>(null);
   const [active, setActive] = useState(0);
@@ -148,7 +154,11 @@ export function EventFeed({ visible }: { visible?: (row: FeedRow) => boolean }) 
         <h2 id="radar-feed" className="text-lg font-semibold">
           {f.label}
         </h2>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" onClick={exportCsv} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-stone-300 bg-white px-4 font-medium hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-900 dark:hover:bg-stone-800">
+            <Download className="size-4" aria-hidden="true" />
+            {t.radar.csv.button}
+          </button>
           {reasons.size > 0 && (
             <span className="text-sm text-stone-600 dark:text-stone-400" data-testid="feed-paused">
               {f.paused}

@@ -157,7 +157,7 @@ test.describe('cert-radar Requirement 9: detalle de un Evento', () => {
     await expect(forms).toContainText('Cómo se lee:');
     await expect(forms).toContainText('Forma técnica (punycode):');
     await expect(forms).toContainText(/xn--[a-z0-9-]+\[\.\]/);
-    await expect(dialog(page).getByRole('link', { name: /Buscar en crt\.sh/ })).toHaveAttribute('href', /q=xn--/);
+    await expect(dialog(page).getByRole('link', { name: /Buscar en crt\.sh/ })).toHaveAttribute('href', /^https:\/\/crt\.sh\/\?q=[^&]*xn--/);
   });
 
   test('Req 8.3 y 8.6: el detalle de un brote explica si puede ser normal o preocupante, y lo marca como revisado', async ({ page }) => {
@@ -165,8 +165,10 @@ test.describe('cert-radar Requirement 9: detalle de un Evento', () => {
     await page.goto('/radar');
     const sprout = sproutRows(page).first();
     await expect(sprout).toBeVisible({ timeout: 30_000 });
+    // En pausa, para que la fila no cambie entre leer su identificador y hacer clic.
+    await page.getByRole('button', { name: 'Pausar' }).click();
     const id = await sprout.getAttribute('data-event-id');
-    await sprout.click();
+    await feed(page).locator(`li[data-event-id="${id}"]`).click();
     const box = dialog(page).getByTestId('detail-sprout');
     await expect(box).toContainText('¿Es normal este brote?');
     await expect(box).toContainText('renuevan su certificado');

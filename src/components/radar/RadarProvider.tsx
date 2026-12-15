@@ -3,10 +3,9 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { RadarClient, type ConnectionInfo, type DetailResult } from '@/lib/client/radar-client';
 import { addEmission, radarMyDomains } from '@/lib/client/radar-emissions';
 import { pushMatch, pushRow, shouldAnnounce, type FeedRow } from '@/lib/client/radar-feed';
-import { RADAR_THRESHOLD_DEFAULT } from '@/lib/config/radar-limits';
-import { INITIAL_WATCHLIST } from '@/lib/radar-shared/initial-watchlist';
+import { RADAR_FINDINGS_IN_BROWSER } from '@/lib/config/radar-limits';
 import { domainsStore } from '@/lib/storage/local-store';
-import { emissionsStore } from '@/lib/storage/radar-store';
+import { emissionsStore, thresholdStore, watchlistStore } from '@/lib/storage/radar-store';
 import type { Counters, Finding } from '@/types/radar';
 
 export type EmissionFinding = Extract<Finding, { kind: 'emission' }>;
@@ -20,6 +19,8 @@ export interface SproutToast {
 interface RadarState {
   connection: ConnectionInfo;
   rows: FeedRow[];
+  /** Los últimos 500 Hallazgos recibidos desde que se abrió la vista, para exportar (Requirement 14.1). */
+  findings: Finding[];
   counters: Counters | null;
   /** Malezas imitadoras recibidas desde que se abrió la vista (Requirement 4.6). */
   weeds: number;
@@ -51,6 +52,7 @@ const INITIAL: ConnectionInfo = { state: 'connecting', mode: null, liveAvailable
 export function RadarProvider({ children }: { children: ReactNode }) {
   const [connection, setConnection] = useState<ConnectionInfo>(INITIAL);
   const [rows, setRows] = useState<FeedRow[]>([]);
+  const [findings, setFindings] = useState<Finding[]>([]);
   const [counters, setCounters] = useState<Counters | null>(null);
   const [weeds, setWeeds] = useState(0);
   const [sprouts, setSprouts] = useState(0);
@@ -65,13 +67,13 @@ export function RadarProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let lastAnnouncedAt: number | null = null;
     const client = new RadarClient({
-      // Hasta la tarea 17 ("Flores protegidas") se envía siempre la Lista de vigilancia inicial, y el modo guardado desde la 19.
+      // Las flores protegidas y el umbral guardados (Requirements 6.6 y 7.3); el modo guardado llega en la tarea 19.
       // Mi lista vacía hace que el servidor use la Lista de ejemplo (Requirement 8.1).
       // Al reconectar, la sesión nueva lleva la búsqueda del momento (Requirement 1.9).
       body: () => ({
-        watchlist: [...INITIAL_WATCHLIST],
+        watchlist: watchlistStore.get(),
         myDomains: radarMyDomains(domainsStore.get()),
-        threshold: RADAR_THRESHOLD_DEFAULT,
+        threshold: thresholdStore.get(),
         savedMode: null,
         search: searchRef.current,
       }),
@@ -89,6 +91,7 @@ export function RadarProvider({ children }: { children: ReactNode }) {
           case 'finding': {
             const finding = message.data;
             setRows((current) => pushRow(current, { event: finding.event, finding }));
+            setFindings((current) => pushRow(current, finding, RADAR_FINDINGS_IN_BROWSER));
             if (finding.kind === 'suspicious') setWeeds((n) => n + 1);
             if (finding.kind === 'emission') {
               setSprouts((n) => n + 1);
@@ -125,6 +128,20 @@ export function RadarProvider({ children }: { children: ReactNode }) {
       sentDomains = key;
       client.update({ myDomains: next });
     });
+    // Si cambian las flores protegidas o el umbral, también desde otra pestaña, se reenvían (6.7 y 7.3).
+    let sentWatchlist = JSON.stringify(watchlistStore.get());
+    const unsubscribeWatchlist = watchlistStore.subscribe(() => {
+      const key = JSON.stringify(watchlistStore.get());
+      if (key === sentWatchlist) return;
+      sentWatchlist = key;
+      client.update({ watchlist: watchlistStore.get() });
+    });
+    let sentThreshold = thresholdStore.get();
+    const unsubscribeThreshold = thresholdStore.subscribe(() => {
+      if (thresholdStore.get() === sentThreshold) return;
+      sentThreshold = thresholdStore.get();
+      client.update({ threshold: sentThreshold });
+    });
     // pagehide: cerrar la pestaña o salir del sitio. pageshow "persisted": volver con el botón Atrás.
     const onHide = () => client.stop();
     const onShow = (e: PageTransitionEvent) => {
@@ -136,6 +153,8 @@ export function RadarProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('pagehide', onHide);
       window.removeEventListener('pageshow', onShow);
       unsubscribeDomains();
+      unsubscribeWatchlist();
+      unsubscribeThreshold();
       client.stop();
       clientRef.current = null;
     };
@@ -157,6 +176,7 @@ export function RadarProvider({ children }: { children: ReactNode }) {
   const value: RadarState = {
     connection,
     rows,
+    findings,
     counters,
     weeds,
     sprouts,

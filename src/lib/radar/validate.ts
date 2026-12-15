@@ -5,11 +5,9 @@ import {
   RADAR_MAX_OFFICIALS_PER_BRAND,
   RADAR_SEARCH_MAX,
   RADAR_SEARCH_MIN,
-  RADAR_THRESHOLD_MAX,
-  RADAR_THRESHOLD_MIN,
-  RADAR_THRESHOLD_STEP,
 } from '@/lib/config/radar-limits';
-import type { CreateSessionBody, InvalidBody, RadarMode, WatchlistEntry } from '@/types/radar';
+import { isValidThreshold } from '@/lib/radar-shared/threshold';
+import type { CreateSessionBody, InvalidBody, RadarMode, UpdateSessionBody, WatchlistEntry } from '@/types/radar';
 
 /**
  * Validación del cuerpo de `POST /api/radar/session` (cert-radar, Requirement 10.10).
@@ -72,12 +70,15 @@ export function parseSearchBody(raw: string): SearchParseResult {
   return isValidSearch(q) ? { ok: true, q } : { ok: false, error: 'invalid_search' };
 }
 
-export type UpdateParseResult = { ok: true; myDomains: string[] } | { ok: false; error: InvalidBody['error'] };
+export type UpdateParseResult = { ok: true; body: UpdateSessionBody } | { ok: false; error: InvalidBody['error'] };
+
+const UPDATE_KEYS = new Set(['watchlist', 'myDomains', 'threshold']);
 
 /**
- * Cuerpo de `PUT /api/radar/session/[id]` (Requirement 10.9). Por ahora solo cambia Mi lista; la
- * Lista de vigilancia y el umbral llegan con el panel "Flores protegidas" (tarea 17) y el modo con
- * la Fuente CT en vivo (tarea 19). Cualquier otro campo se rechaza.
+ * Cuerpo de `PUT /api/radar/session/[id]` (Requirement 10.9): solo los campos que cambian, entre
+ * `watchlist`, `myDomains` y `threshold`. El modo llega con la Fuente CT en vivo (tarea 19).
+ * Cualquier otro campo, o un cuerpo sin campos, se rechaza. La Lista de vigilancia se normaliza
+ * después en `api.ts`, igual que al crear la sesión.
  */
 export function parseUpdateSessionBody(raw: string): UpdateParseResult {
   let value: unknown;
@@ -88,21 +89,25 @@ export function parseUpdateSessionBody(raw: string): UpdateParseResult {
   }
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return { ok: false, error: 'invalid_body' };
   const keys = Object.keys(value);
-  if (keys.length !== 1 || keys[0] !== 'myDomains') return { ok: false, error: 'invalid_body' };
-  const myDomains = parseDomains((value as Record<string, unknown>).myDomains);
-  return myDomains ? { ok: true, myDomains } : { ok: false, error: 'invalid_domains' };
+  if (keys.length === 0 || keys.some((k) => !UPDATE_KEYS.has(k))) return { ok: false, error: 'invalid_body' };
+  const v = value as Record<string, unknown>;
+  const body: UpdateSessionBody = {};
+  if ('watchlist' in v) {
+    const watchlist = parseWatchlist(v.watchlist);
+    if (!watchlist) return { ok: false, error: 'invalid_watchlist' };
+    body.watchlist = watchlist;
+  }
+  if ('myDomains' in v) {
+    const myDomains = parseDomains(v.myDomains);
+    if (!myDomains) return { ok: false, error: 'invalid_domains' };
+    body.myDomains = myDomains;
+  }
+  if ('threshold' in v) {
+    if (!isValidThreshold(v.threshold)) return { ok: false, error: 'invalid_threshold' };
+    body.threshold = v.threshold;
+  }
+  return { ok: true, body };
 }
-
-export function isValidThreshold(value: unknown): value is number {
-  return (
-    typeof value === 'number' &&
-    Number.isInteger(value) &&
-    value >= RADAR_THRESHOLD_MIN &&
-    value <= RADAR_THRESHOLD_MAX &&
-    (value - RADAR_THRESHOLD_MIN) % RADAR_THRESHOLD_STEP === 0
-  );
-}
-
 /** Búsqueda: null, o un texto de 3 a 100 caracteres (Requirement 10.10). */
 export function isValidSearch(value: unknown): value is string | null {
   if (value === null) return true;

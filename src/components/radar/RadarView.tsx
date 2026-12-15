@@ -10,13 +10,15 @@ import { FindingsAnnouncer } from './FindingsAnnouncer';
 import { RadarCounters } from './RadarCounters';
 import { RadarFilters, searchToSend } from './RadarFilters';
 import { DemoNotice, IntroNotice, RecoveredNotice, ResponsibleNotice } from './RadarNotices';
+import { ProtectedFlowersPanel } from './ProtectedFlowersPanel';
 import { RadarProvider, useRadar } from './RadarProvider';
 import { SeedStrip } from './SeedStrip';
 import { SproutHistory } from './SproutHistory';
 
 /**
  * Vista Radar (cert-radar, Requirement 3.2). De arriba hacia abajo: franja, aviso de uso
- * responsable, aviso del Modo demo, explicación de la primera visita, estado, contadores, filtros,
+ * responsable, aviso del Modo demo, explicación de la primera visita, estado, contadores, flores
+ * protegidas, filtros,
  * flujo e historial de brotes.
  */
 export function RadarView() {
@@ -53,6 +55,7 @@ function RadarLayout() {
       <ConnectionStatus />
       <RecoveredNotice />
       <RadarCounters />
+      <ProtectedFlowersPanel />
       <RadarFilters
         value={{ text, onlyFindings, issuers }}
         onText={setText}

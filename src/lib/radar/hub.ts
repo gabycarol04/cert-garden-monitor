@@ -7,7 +7,7 @@ import {
   RADAR_STREAM_ATTACH_MS,
   readRadarEnvLimits,
 } from '@/lib/config/radar-limits';
-import type { Counters, EventSummary, Finding, RadarEvent, RadarMode } from '@/types/radar';
+import type { Counters, EventSummary, Finding, RadarEvent, RadarMode, WatchlistEntry } from '@/types/radar';
 import { toDisplayDomain } from './detect/display';
 import { findEmission } from './detect/emission';
 import { prepareEvent, type PreparedDomain } from './detect/prepare';
@@ -263,6 +263,29 @@ export class RadarHub {
 
   getSession(sessionId: string): RadarSession | undefined {
     return this.sessions.get(sessionId);
+  }
+
+  /**
+   * Reemplaza la Lista de vigilancia de una sesión (Requirement 6.7): cambia de grupo y se aplica a
+   * los Eventos que lleguen desde ahora. Los Hallazgos ya enviados no se recalculan. El máximo de
+   * configuraciones distintas (10.12 y 10.13) llega en la tarea 20.
+   */
+  updateWatchlist(sessionId: string, watchlist: WatchlistEntry[]): boolean {
+    const session = this.sessions.get(sessionId);
+    if (!session) return false;
+    this.leaveGroup(session);
+    session.groupKey = null;
+    session.config.watchlist = watchlist;
+    this.joinGroup(session);
+    return true;
+  }
+
+  /** Cambia el Umbral de sospecha de una sesión (Requirement 7.3). No cambia de grupo. */
+  updateThreshold(sessionId: string, threshold: number): boolean {
+    const session = this.sessions.get(sessionId);
+    if (!session) return false;
+    session.config.threshold = threshold;
+    return true;
   }
 
   /** Reemplaza Mi lista de una sesión (Requirement 10.9). Devuelve false si la sesión no existe. */

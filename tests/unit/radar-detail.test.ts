@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { crtShUrl, reasonText } from '@/components/radar/EventDetail';
+import { crtShUrl } from '@/components/radar/EventDetail';
+import { reasonText } from '@/lib/client/radar-reasons';
 import { RADAR_SERVER_EVENTS } from '@/lib/config/radar-limits';
 import { en } from '@/lib/i18n/en';
 import { es } from '@/lib/i18n/es';

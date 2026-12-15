@@ -1,4 +1,7 @@
 'use client';
+import { useSyncExternalStore } from 'react';
+import { INITIAL_WATCHLIST } from '@/lib/radar-shared/initial-watchlist';
+import { watchlistStore } from '@/lib/storage/radar-store';
 import { useI18n } from '../I18nProvider';
 import { MetaphorTerm } from './MetaphorTerm';
 import { useRadar } from './RadarProvider';
@@ -13,6 +16,7 @@ const card = 'flex flex-col gap-1 rounded-2xl border border-stone-200 bg-white p
 export function RadarCounters() {
   const { t, locale } = useI18n();
   const { counters, weeds, sprouts, search } = useRadar();
+  const watchlist = useSyncExternalStore(watchlistStore.subscribe, watchlistStore.get, watchlistStore.getServer);
   const c = t.radar.counters;
   const terms = t.radar.terms;
   const n = (value: number | undefined) => (value ?? 0).toLocaleString(locale);
@@ -43,6 +47,19 @@ export function RadarCounters() {
           <dd className="text-2xl font-semibold tabular-nums" data-testid="counter-weeds">
             {n(weeds)}
           </dd>
+          {/* Requirement 6.11: sin flores protegidas no se buscan imitaciones. */}
+          {watchlist.length === 0 && (
+            <dd className="flex flex-col items-start gap-2 text-sm" data-testid="flowers-empty">
+              <span>{t.radar.flowers.empty}</span>
+              <button
+                type="button"
+                onClick={() => watchlistStore.set([...INITIAL_WATCHLIST])}
+                className="inline-flex min-h-11 items-center rounded-lg border border-stone-300 bg-white px-3 font-medium hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-900 dark:hover:bg-stone-800"
+              >
+                {t.radar.flowers.restore}
+              </button>
+            </dd>
+          )}
         </div>
         <div className={card}>
           <dt className="text-sm text-stone-600 dark:text-stone-400">

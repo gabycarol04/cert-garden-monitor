@@ -323,7 +323,7 @@
 
 ## Fase 6: flores protegidas
 
-- [ ] 17. Panel "Flores protegidas"
+- [x] 17. Panel "Flores protegidas"
   - Comportamiento:
     - agregar, editar y quitar marcas;
     - aviso si la marca ya está, y el límite de 50 con su motivo;
@@ -340,7 +340,7 @@
 
 ## Fase 7: exportación
 
-- [ ] 18. Exportar hallazgos (CSV)
+- [x] 18. Exportar hallazgos (CSV)
   - `src/lib/client/radar-csv.ts`:
     - reutiliza `csvCell` y el BOM UTF-8 del MVP;
     - incluye los últimos 500 Hallazgos y las Emisiones guardadas, sin repetidos;

@@ -81,9 +81,10 @@ describe('cert-radar Requirement 10.9: PUT /api/radar/session/[id] reenvía Mi l
     expect(hub.getSession(sessionId)!.config.myDomains).toEqual(['ejemplo.com']);
   });
 
-  it('Req 10.10: otros campos todavía no se aceptan por esta ruta', async () => {
+  it('Req 10.10: un campo que no se puede cambiar por esta ruta, o un cuerpo vacío, responde 400', async () => {
     const { sessionId, cookie } = await create();
-    expect((await put(sessionId, { myDomains: [], threshold: 80 }, cookie)).status).toBe(400);
+    expect((await put(sessionId, { myDomains: [], mode: 'live' }, cookie)).status).toBe(400);
+    expect((await put(sessionId, {}, cookie)).status).toBe(400);
   });
 
   it('Req 10.9: sin la cookie de la sesión responde 404 y no cambia nada', async () => {

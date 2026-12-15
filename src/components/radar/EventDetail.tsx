@@ -3,33 +3,15 @@ import { AlertTriangle, Copy, ExternalLink, RotateCw, Sprout, X } from 'lucide-r
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { markReviewed } from '@/lib/client/radar-emissions';
 import { formatClock, type FeedRow } from '@/lib/client/radar-feed';
-import type { Dictionary } from '@/lib/i18n';
+import { reasonText } from '@/lib/client/radar-reasons';
 import { neutralize } from '@/lib/radar-shared/neutralize';
 import { emissionsStore } from '@/lib/storage/radar-store';
-import type { EventDetail as EventDetailData, Reason } from '@/types/radar';
+import type { EventDetail as EventDetailData } from '@/types/radar';
 import { DomainName } from '../DomainName';
 import { useI18n } from '../I18nProvider';
 import { MetaphorTerm } from './MetaphorTerm';
 import { NeutralizedName } from './NeutralizedName';
 import { useRadar } from './RadarProvider';
-
-/** Un motivo de sospecha en lenguaje sencillo, en el idioma elegido (Requirements 7.5 y 13.1). */
-export function reasonText(r: Reason, t: Dictionary['radar']['reasons']): string {
-  switch (r.code) {
-    case 'contained':
-      return r.partial ? t.containedPartial(r.brand) : t.contained(r.brand);
-    case 'substitution':
-      return r.from === '?' ? t.substitutionUnknown : t.substitution(r.from, r.to);
-    case 'typo':
-      return t.typo(r.word);
-    case 'idn':
-      return t.idn(r.skeleton);
-    case 'deception':
-      return t.deception(r.word);
-    case 'structure':
-      return r.kind === 'many_labels' ? t.manyLabels : t.manyHyphens;
-  }
-}
 
 /** Enlace a la búsqueda pública de crt.sh, con el dominio sin `*.` y codificado (Requirement 9.3). */
 export const crtShUrl = (domain: string) => `https://crt.sh/?q=${encodeURIComponent(domain.replace(/^\*\./, ''))}`;
