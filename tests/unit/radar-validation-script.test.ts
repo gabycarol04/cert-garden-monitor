@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { checkValidationSet, readReason, sha256, TUNING_FILE, tuningDomains, VALIDATION_FILE } from '../../scripts/radar-validation';
+import { checkValidationSet, excludedDomains, readReason, sha256, VALIDATION_FILE } from '../../scripts/radar-validation';
 
-const tuning = tuningDomains(readFileSync(TUNING_FILE, 'utf8'));
+const tuning = excludedDomains();
 const SIGNALS = ['a', 'b', 'c', 'd'];
 
 /** Un conjunto que cumple todo, con dominios que no están en el de ajuste. */
@@ -38,8 +38,14 @@ describe('cert-radar Requirement 12.14: npm run radar:validation-check', () => {
     set.imitations[0].domain = 'paypa1.example';
     set.legitimate[0].domain = 'googly.com';
     const errors = check(set);
-    expect(errors).toContain('imitations[0]: "paypa1.example" ya está en el conjunto de ajuste.');
-    expect(errors).toContain('legitimate[0]: "googly.com" ya está en el conjunto de ajuste.');
+    expect(errors).toContain('imitations[0]: "paypa1.example" ya está en el conjunto de ajuste o en la validación v1.');
+    expect(errors).toContain('legitimate[0]: "googly.com" ya está en el conjunto de ajuste o en la validación v1.');
+  });
+
+  it('Req 12.14: la v2 tampoco puede repetir un dominio de la validación v1, que quedó contaminada', () => {
+    const set = validSet();
+    set.legitimate[0].domain = 'googie.com';
+    expect(check(set)).toEqual(['legitimate[0]: "googie.com" ya está en el conjunto de ajuste o en la validación v1.']);
   });
 
   it('Req 12.14: una imitación debe terminar en .example o .test, y un legítimo no', () => {

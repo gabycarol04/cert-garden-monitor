@@ -45,7 +45,7 @@ describe('cert-radar Requirement 2.3: malezas en la grabación del Invernadero',
   const weeds = (threshold: number, kinds?: DemoKind[]) =>
     scored.filter((s) => s.best && isSuspicious(s.best.score, threshold) && (!kinds || kinds.includes(s.kind)));
 
-  it.each(['imitation-a', 'imitation-b', 'imitation-c', 'imitation-d', 'imitation-f', 'large-suspicious'] as DemoKind[])(
+  it.each(['imitation-a', 'imitation-b', 'imitation-d', 'imitation-f', 'large-suspicious'] as DemoKind[])(
     'Req 2.3: con el umbral en 70, todas las imitaciones "%s" se detectan con la marca correcta',
     (kind) => {
       const items = scored.filter((s) => s.kind === kind);
@@ -54,6 +54,15 @@ describe('cert-radar Requirement 2.3: malezas en la grabación del Invernadero',
       for (const s of items) expect(s.best!.score).toBeGreaterThanOrEqual(70);
     },
   );
+
+  it('Req 2.3 y 7.2c: un error tipográfico con otra pista se marca; uno solo da 60 y no llega a 70', () => {
+    const items = scored.filter((s) => s.kind === 'imitation-c');
+    for (const s of items) expect(s.best).toMatchObject({ brand: s.brand });
+    const pure = items.filter((s) => s.best!.score < 70);
+    expect(pure.length).toBeGreaterThan(0);
+    for (const s of pure) expect(s.best!.score).toBe(60);
+    expect(items.length - pure.length).toBeGreaterThan(0);
+  });
 
   it('Req 2.3 y 7.3: la marca contenida sola (50) no se marca con el umbral en 70, pero sí con el umbral en 50', () => {
     expect(weeds(70, ['imitation-a-alone'])).toHaveLength(0);
@@ -64,10 +73,10 @@ describe('cert-radar Requirement 2.3: malezas en la grabación del Invernadero',
     expect(weeds(50, ['legit', 'large', 'oversized', 'html'])).toEqual([]);
   });
 
-  it('Req 2.3: una vuelta completa de la grabación da 63 malezas con el umbral en 70 (4 son brotes en tu terreno desde la tarea 13)', () => {
+  it('Req 2.3: una vuelta completa de la grabación da 57 malezas con el umbral en 70 (4 son brotes en tu terreno desde la tarea 13)', () => {
     const total = weeds(70);
     console.info(`Malezas por vuelta de la grabación: ${total.length}`);
-    expect(total).toHaveLength(63);
+    expect(total).toHaveLength(57);
     expect(weeds(70, ['emission-priority'])).toHaveLength(4);
   });
 });

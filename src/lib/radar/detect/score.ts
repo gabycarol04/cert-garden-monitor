@@ -1,7 +1,7 @@
 import type { Reason, WatchlistEntry } from '@/types/radar';
 import { canonical, type PreparedDomain } from './prepare';
 import { containedSignal, deceptionSignal, idnSignal, structureSignal, substitutionSignal, typoSignal, type Brand } from './signals';
-import { SCORE_MAX, TYPO_LONG_MIN, WEIGHTS } from './weights';
+import { SCORE_MAX, WEIGHTS } from './weights';
 
 /**
  * Puntaje de sospecha (cert-radar, Requirements 7.1, 7.3, 7.4 y 7.8; "Detección, paso 3" del diseño).
@@ -26,22 +26,33 @@ const ZERO: DomainScore = { score: 0, reasons: [] };
 /** Puntaje de un dominio contra una marca. Un Dominio oficial de la marca da 0 (Requirement 7.4). */
 export function scoreDomain(d: PreparedDomain, b: CompiledBrand): DomainScore {
   if (d.registered && b.officials.has(d.registered)) return ZERO;
+  const deception = deceptionSignal(d);
   const core: Reason[] = [];
   let score = 0;
   const contained = containedSignal(d, b);
-  if (contained) {
-    core.push(contained);
-    score += contained.code === 'contained' && contained.partial ? WEIGHTS.containedPartial : WEIGHTS.containedFull;
+  if (contained && contained.code === 'contained') {
+    // El peso reducido de la marca pegada solo vale si no hay ninguna palabra de engaño (Requirement 7.2a).
+    const partial = contained.partial && !deception;
+    core.push(partial ? contained : { ...contained, partial: false });
+    score += partial ? WEIGHTS.containedPartial : WEIGHTS.containedFull;
   }
   const substitution = substitutionSignal(d, b);
-  if (substitution) {
+  const typo = typoSignal(d, b);
+  if (substitution && typo) {
+    // El mismo cambio de letra cuenta una sola vez, con la señal de mayor peso (Requirement 7.2b y 7.2c).
+    if (WEIGHTS.substitution >= WEIGHTS.typo) {
+      core.push(substitution);
+      score += WEIGHTS.substitution;
+    } else {
+      core.push(typo);
+      score += WEIGHTS.typo;
+    }
+  } else if (substitution) {
     core.push(substitution);
     score += WEIGHTS.substitution;
-  }
-  const typo = typoSignal(d, b);
-  if (typo) {
+  } else if (typo) {
     core.push(typo);
-    score += b.brand.length >= TYPO_LONG_MIN ? WEIGHTS.typoLong : WEIGHTS.typoShort;
+    score += WEIGHTS.typo;
   }
   const idn = idnSignal(d, b);
   if (idn) {
@@ -51,7 +62,6 @@ export function scoreDomain(d: PreparedDomain, b: CompiledBrand): DomainScore {
   // (e) y (f) solo suman si se cumple alguna de (a) a (d) para esta marca (Requirement 7.1).
   if (core.length === 0) return ZERO;
   const reasons = [...core];
-  const deception = deceptionSignal(d);
   if (deception) {
     reasons.push(deception);
     score += WEIGHTS.deception;

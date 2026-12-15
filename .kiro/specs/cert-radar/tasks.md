@@ -171,6 +171,13 @@
     - motivos como códigos.
     - Pruebas: `tests/unit/radar-signals.test.ts`, `radar-score.test.ts` (69, 70 y 71, y los ejemplos del diseño) y `radar-no-network.test.ts`. Esta última también comprueba que `lib/radar` no hace `fetch` ni abre conexiones fuera de la Fuente CT, así que no envía reportes a terceros.
     - _Requirements: 7.1–7.5, 7.8, 7.9, 10.1, 10.5, 12.1, 13.2_
+  - [x] 7.4 Cambios aprobados el 2026-12-13 (después de la validación v1), hechos el mismo día:
+    - (c) con un solo peso de 60, que no marca un dominio por sí solo, y sin sumar junto con (b) por el mismo cambio de letra;
+    - (a) reducido (40) solo cuando el dominio no tiene ninguna palabra de engaño;
+    - palabras de engaño pegadas a otras palabras y por su raíz, más `online`, `auth` y `portal` (26 en total);
+    - Lista de excepciones en `src/lib/radar/detect/exceptions.ts`, aplicada en `prepare.ts` a las señales (a), (b) y (c).
+    - Pruebas: `radar-score.test.ts` (pesos congelados y "reglas del 2026-12-13") y `radar-signals.test.ts`. El Modo demo pasa de 63 a 57 malezas por vuelta (`radar-weeds.test.ts`).
+    - _Requirements: 7.2a, 7.2c, 7.2e, 7.11, 12.16_
 
 - [x] 8. Malezas imitadoras en el Radar
   - [x] 8.1 En `RadarHub`:
@@ -211,6 +218,7 @@
     - los Dominios oficiales verificados, con un subdominio de cada uno.
   - Prueba: `tests/unit/radar-dataset.test.ts`, con las metas del 12.2 y del 12.15. Imprime las tasas y los fallos aunque pase.
   - Si no se cumplen las metas, **detenerse y reportar** los dominios. No se ajustan los pesos.
+  - Ampliado el 2026-12-13: 10 imitaciones con la marca pegada a otra palabra y 5 legítimos reales a una letra de una marca, confirmados con RDAP. Resultado con las reglas de la tarea 7.4 y las metas nuevas (85 % y 5 %): 52 de 60 imitaciones (meta 51), 2 de 55 legítimos (meta 2) y 0 oficiales.
   - _Requirements: 12.2, 12.15_
 
 - [x] 11. Preparación del conjunto de validación (se detiene para la dueña del proyecto). Hecha el 2026-12-13: falta que la dueña del proyecto complete el archivo
@@ -223,11 +231,12 @@
     - `validation-check` detecta un repetido, una terminación no permitida y una cantidad insuficiente;
     - `validation-hash` se niega a correr sin `--reason`.
   - **Detenerse** y pedir a la dueña del proyecto que complete el archivo, o que lo genere con otra herramienta que no conozca los pesos.
+  - 2026-12-13: la v1 (`dataset-validation.json`) quedó contaminada por los cambios de la tarea 7.4 y se conserva solo como registro. Se preparó `tests/fixtures/radar/dataset-validation-v2.json`, vacío y con el mismo formato. `radar:validation-check` y `radar-validation.test.ts` usan la v2, y el chequeo rechaza también los dominios de la v1.
   - _Requirements: 12.14, 12.16_
 
-- [ ] 12. Prueba del conjunto de validación (cuando la dueña del proyecto lo complete)
-  - Correr `npm run radar:validation-check`. Generar la huella con `npm run radar:validation-hash -- --reason "Primera versión"`, en un commit propio que empiece con `test(radar): actualizar conjunto de validación` (sección "Candado" del diseño).
-  - Correr `radar-validation.test.ts`. Si falla, mostrar la tabla de dominios que fallaron y **detenerse**: no se ajustan pesos ni se cambia el conjunto sin aprobación.
+- [ ] 12. Prueba del conjunto de validación v2 (cuando la dueña del proyecto lo complete)
+  - Correr `npm run radar:validation-check` sobre `tests/fixtures/radar/dataset-validation-v2.json`. Generar la huella (`dataset-validation-v2.sha256`) con `npm run radar:validation-hash -- --reason "Primera versión de la v2"`, en un commit propio que empiece con `test(radar): actualizar conjunto de validación` (sección "Candado" del diseño).
+  - Correr `radar-validation.test.ts` con las metas del 12.15 (85 % y 5 %). Si falla, mostrar la tabla de dominios que fallaron y **detenerse**: no se ajustan pesos ni se cambia el conjunto sin aprobación.
   - Las demás tareas no dependen de esta y pueden avanzar mientras tanto.
   - _Requirements: 12.15, 12.16_
 

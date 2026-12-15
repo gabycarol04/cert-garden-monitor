@@ -19,14 +19,18 @@ describe('cert-radar Requirement 7.2: cada señal, con un caso que se detecta y 
   it('Req 7.2a: marca contenida como palabra (peso completo) o dentro de otra palabra (peso reducido)', () => {
     expect(containedSignal(p('paypal.seguridad-cuenta.example'), brand('paypal'))).toEqual({ code: 'contained', brand: 'paypal', partial: false });
     expect(containedSignal(p('apple-id.example'), brand('apple'))).toMatchObject({ partial: false });
-    expect(containedSignal(p('applebees.com'), brand('apple'))).toMatchObject({ partial: true });
-    expect(containedSignal(p('amazonia.org'), brand('amazon'))).toMatchObject({ partial: true });
+    expect(containedSignal(p('applesauce.com'), brand('apple'))).toMatchObject({ partial: true });
+    expect(containedSignal(p('miamazonshop.org'), brand('amazon'))).toMatchObject({ partial: true });
+    // Requirement 7.11: dentro de una palabra de la lista de excepciones, no cuenta.
+    expect(containedSignal(p('applebees.com'), brand('apple'))).toBeNull();
+    expect(containedSignal(p('amazonia.org'), brand('amazon'))).toBeNull();
     expect(containedSignal(p('jardin-flores.example'), brand('paypal'))).toBeNull();
   });
 
   it('Req 7.2a: una marca de 5 letras solo cuenta al inicio o al final de la etiqueta; una de 6 en cualquier posición', () => {
-    expect(containedSignal(p('pineapple.com'), brand('apple'))).not.toBeNull();
-    expect(containedSignal(p('pineapple-deals.com'), brand('apple'))).toBeNull(); // limitación conocida ("Riesgos", punto 8)
+    expect(containedSignal(p('grapple.com'), brand('apple'))).not.toBeNull();
+    expect(containedSignal(p('grapple-deals.com'), brand('apple'))).toBeNull(); // limitación conocida ("Riesgos", punto 8)
+    expect(containedSignal(p('pineapple.com'), brand('apple'))).toBeNull(); // Requirement 7.11
     expect(containedSignal(p('xamazonx.example'), brand('amazon'))).toMatchObject({ partial: true });
   });
 

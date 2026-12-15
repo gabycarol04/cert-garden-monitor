@@ -9,9 +9,10 @@ const initial = compileWatchlist(INITIAL_WATCHLIST);
 const score = (...domains: string[]) => bestSuspicion(prepareEvent(domains), initial);
 
 describe('cert-radar: pesos congelados (Requirement 12.16)', () => {
-  it('los pesos y las 23 palabras de engaño son los aprobados; cambiarlos requiere la aprobación de la dueña del proyecto', () => {
-    expect(WEIGHTS).toEqual({ containedFull: 50, containedPartial: 40, substitution: 75, typoLong: 70, typoShort: 60, idn: 85, deception: 25, structure: 15 });
-    expect(DECEPTION_WORDS).toHaveLength(23);
+  it('los pesos y las 26 palabras de engaño son los aprobados el 2026-12-13; cambiarlos requiere la aprobación de la dueña del proyecto', () => {
+    expect(WEIGHTS).toEqual({ containedFull: 50, containedPartial: 40, substitution: 75, typo: 60, idn: 85, deception: 25, structure: 15 });
+    expect(DECEPTION_WORDS).toHaveLength(26);
+    expect(DECEPTION_WORDS).toEqual(expect.arrayContaining(['online', 'auth', 'portal', 'secure']));
   });
 });
 
@@ -26,15 +27,16 @@ describe('cert-radar Requirement 7.1: suma, tope y señales que solo suman acomp
     ['paypal.seguridad-cuenta.example', 75, 'paypal'],
     ['apple-pie-recipes.example', 50, 'apple'],
     ['paypal-gifts.example', 75, 'paypal'],
-    ['paypa1.example', 100, 'paypal'], // b + c: también está a una letra de "paypal"
-    ['amazom.example', 70, 'amazon'],
+    ['paypa1.example', 75, 'paypal'], // el mismo cambio de letra cuenta una vez: b (75), no b + c
+    ['amazom-login.example', 85, 'amazon'], // error tipográfico (60) + engaño
+    ['x.y.z.w.amazom.example', 75, 'amazon'], // error tipográfico (60) + estructura anómala
     ['aple.example', 60, 'apple'],
     ['aple-id.example', 85, 'apple'],
     ['apples.com', 40, 'apple'],
-    ['applebees-gift.com', 65, 'apple'],
+    ['paypalreembolso.test', 75, 'paypal'], // marca pegada + engaño pegado: peso completo
     ['applepaid.com', 40, 'apple'],
     ['apple-id.example', 75, 'apple'],
-    ['googly.com', 70, 'google'],
+    ['instagramverified.example', 75, 'instagram'], // "verified" se reconoce por la raíz "verif"
     // 3 etiquetas antes del Dominio registrado: no llega a estructura anómala (hacen falta 4).
     ['login.secure.account.paypal-verify.example', 75, 'paypal'],
     ['x.login.secure.account.paypal-verify.example', 90, 'paypal'],
@@ -87,5 +89,38 @@ describe('cert-radar Requirements 7.4, 7.8 y 7.9', () => {
 
   it('Req 6.11: con la Lista de vigilancia vacía no hay sospechosos', () => {
     expect(bestSuspicion(prepareEvent(['paypa1.example']), [])).toBeNull();
+  });
+});
+
+describe('cert-radar Requirements 7.2c, 7.2e y 7.11: reglas del 2026-12-13', () => {
+  it('Req 7.2c: un error tipográfico solo da 60 y no llega al umbral, en marcas de 5 y de 6 o más letras', () => {
+    expect(score('amazom.example')).toMatchObject({ score: 60 });
+    expect(score('aple.example')).toMatchObject({ score: 60 });
+    expect(isSuspicious(score('netflx.example')!.score, 70)).toBe(false);
+  });
+
+  it('Req 7.2b y 7.2c: el mismo cambio de letra no suma dos veces', () => {
+    expect(score('googie.com')).toMatchObject({ score: 75, reasons: [{ code: 'substitution' }] });
+  });
+
+  it('Req 7.2a: la marca pegada usa 40 sin palabras de engaño y 50 con una', () => {
+    expect(score('microsoftteams.example')).toMatchObject({ score: 40 });
+    expect(score('microsoftteams-login.example')).toMatchObject({ score: 75 });
+  });
+
+  it('Req 7.2e: las palabras de engaño se reconocen pegadas, en plural y en otras formas', () => {
+    for (const d of ['paypal-regalos.example', 'paypal-verificacion.example', 'paypal-online.example', 'paypal-auth.example', 'paypal-portal.example', 'paypal-security.example']) {
+      expect(score(d)!.reasons.some((r) => r.code === 'deception')).toBe(true);
+    }
+  });
+
+  it('Req 7.11: una palabra de la lista de excepciones no suma, aunque contenga la marca o se le parezca', () => {
+    for (const d of ['googly.com', 'pineapple.com', 'applebees-gift.com', 'amazonas-regalo.com', 'amazonia-reembolso.org', 'crabapple-login.com', 'googol.com', 'amazonite.example']) {
+      expect(score(d)).toBeNull();
+    }
+  });
+
+  it('Req 7.11: el resto del dominio se sigue analizando', () => {
+    expect(score('apple-pineapple.example')).toMatchObject({ brand: 'apple', score: 50 });
   });
 });

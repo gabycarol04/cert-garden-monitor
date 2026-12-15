@@ -1,6 +1,10 @@
 # Cómo completar el conjunto de validación del Radar
 
-Este archivo explica cómo llenar `dataset-validation.json`, en esta misma carpeta. Es el conjunto que comprueba que la detección de malezas imitadoras funciona con ejemplos **nuevos**, que no se usaron para elegir los pesos (spec `cert-radar`, Requirements 12.14 a 12.16).
+Este archivo explica cómo llenar `dataset-validation-v2.json`, en esta misma carpeta. Es el conjunto que comprueba que la detección de malezas imitadoras funciona con ejemplos **nuevos**, que no se usaron para elegir los pesos (spec `cert-radar`, Requirements 12.14 a 12.16).
+
+## Por qué hay una versión 2
+
+La versión 1 (`dataset-validation.json`) se usó el 2026-12-13 y, después, se cambiaron las reglas de detección mirando sus fallos. Por eso quedó contaminada: ya no sirve para comprobar la detección con ejemplos nuevos. Se guarda sin cambios, solo como registro, y la prueba ya no la usa. La versión 2 empieza vacía y usa el mismo formato.
 
 ## Quién lo escribe
 
@@ -37,7 +41,7 @@ Dominios reales que **no** son imitaciones.
 
 ### Sin repetir
 
-Ningún dominio puede estar ya en `dataset-tuning.json`, el conjunto con el que se eligieron los pesos. El comando de revisión lo comprueba.
+Ningún dominio puede estar ya en `dataset-tuning.json`, el conjunto con el que se eligieron los pesos, ni en `dataset-validation.json`, la versión 1. El comando de revisión lo comprueba.
 
 ## Formato
 
@@ -72,8 +76,10 @@ El comando revisa el formato, las cantidades, los repetidos y las terminaciones.
 2. La huella se genera con:
 
    ```bash
-   npm run radar:validation-hash -- --reason "Primera versión"
+   npm run radar:validation-hash -- --reason "Primera versión de la v2"
    ```
+
+   Guarda la huella en `dataset-validation-v2.sha256`.
 
 3. El archivo y su huella van en un commit propio, sin código ni pesos, cuyo mensaje empieza con `test(radar): actualizar conjunto de validación`. El comando imprime el mensaje completo.
 

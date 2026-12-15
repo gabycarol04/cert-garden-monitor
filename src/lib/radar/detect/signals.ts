@@ -1,7 +1,7 @@
 import type { Reason } from '@/types/radar';
 import type { PreparedDomain } from './prepare';
 import { hasAnomalousStructure } from './structure';
-import { CONTAINED_ANYWHERE_MIN, DECEPTION_WORDS, TYPO_MIN_BRAND, WHOLE_WORD_ONLY } from './weights';
+import { CONTAINED_ANYWHERE_MIN, DECEPTION_STEMS, DECEPTION_WORDS, TYPO_MIN_BRAND, WHOLE_WORD_ONLY } from './weights';
 
 /**
  * Las señales de sospecha (cert-radar, Requirement 7.2), cada una como función pura.
@@ -50,8 +50,8 @@ export function containedSignal(d: PreparedDomain, b: Brand): Reason | null {
   let partial = false;
   for (const label of d.labels) {
     if (label.idn) continue;
-    if (label.words.includes(b.brand)) return { code: 'contained', brand: b.brand, partial: false };
-    if (containsBrand(label.text, b.brand)) partial = true;
+    if (label.maskedWords.includes(b.brand)) return { code: 'contained', brand: b.brand, partial: false };
+    if (containsBrand(label.masked, b.brand)) partial = true;
   }
   return partial ? { code: 'contained', brand: b.brand, partial: true } : null;
 }
@@ -70,9 +70,9 @@ const SUBSTITUTIONS: readonly [string, string][] = [
 /** (b) Sustitución de caracteres: la forma canónica contiene la marca, y el texto original no. */
 export function substitutionSignal(d: PreparedDomain, b: Brand): Reason | null {
   for (const label of d.labels) {
-    if (label.idn || label.text.includes(b.brand) || !label.canonical.includes(b.canonical)) continue;
-    const found = SUBSTITUTIONS.find(([from, to]) => label.text.includes(from) && label.text.replaceAll(from, to).includes(b.brand));
-    const [from, to] = found ?? SUBSTITUTIONS.find(([f]) => label.text.includes(f)) ?? ['?', '?'];
+    if (label.idn || label.masked.includes(b.brand) || !label.canonical.includes(b.canonical)) continue;
+    const found = SUBSTITUTIONS.find(([from, to]) => label.masked.includes(from) && label.masked.replaceAll(from, to).includes(b.brand));
+    const [from, to] = found ?? SUBSTITUTIONS.find(([f]) => label.masked.includes(f)) ?? ['?', '?'];
     return { code: 'substitution', from, to };
   }
   return null;
@@ -86,7 +86,7 @@ export function typoSignal(d: PreparedDomain, b: Brand): Reason | null {
   if (b.brand.length < TYPO_MIN_BRAND) return null;
   for (const label of d.labels) {
     if (label.idn) continue;
-    for (const unit of [label.text, ...label.words]) {
+    for (const unit of [label.masked, ...label.maskedWords]) {
       if (isOneEditAway(unit, b.brand) && !containsBrand(unit, b.brand)) return { code: 'typo', word: unit };
     }
   }
@@ -103,11 +103,15 @@ export function idnSignal(d: PreparedDomain, b: Brand): Reason | null {
   return null;
 }
 
-/** (e) Palabras de engaño. `id` solo cuenta como etiqueta completa o palabra separada por guiones. */
+/**
+ * (e) Palabras de engaño, también pegadas a otras palabras y en otras formas (`paypalreembolso`,
+ * `regalos`, `verified`; ver `DECEPTION_STEMS`). `id` solo cuenta como etiqueta completa o palabra
+ * separada por guiones.
+ */
 export function deceptionSignal(d: PreparedDomain): Reason | null {
   for (const label of d.labels) {
     for (const word of DECEPTION_WORDS) {
-      const found = WHOLE_WORD_ONLY.has(word) ? label.words.includes(word) : containsAsWord(label.text, word);
+      const found = WHOLE_WORD_ONLY.has(word) ? label.words.includes(word) : label.text.includes(DECEPTION_STEMS[word] ?? word);
       if (found) return { code: 'deception', word };
     }
   }

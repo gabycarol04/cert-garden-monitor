@@ -17,8 +17,13 @@ import { pathToFileURL } from 'node:url';
 import { INITIAL_WATCHLIST } from '../src/lib/radar-shared/initial-watchlist';
 
 export const ROOT = path.resolve(import.meta.dirname, '..');
-export const VALIDATION_FILE = path.join(ROOT, 'tests', 'fixtures', 'radar', 'dataset-validation.json');
-export const HASH_FILE = path.join(ROOT, 'tests', 'fixtures', 'radar', 'dataset-validation.sha256');
+/**
+ * Versión vigente: v2. La v1 (dataset-validation.json) quedó contaminada el 2026-12-13, porque sus
+ * fallos se usaron para cambiar las reglas de detección. Se conserva como registro y ya no se prueba.
+ */
+export const VALIDATION_FILE = path.join(ROOT, 'tests', 'fixtures', 'radar', 'dataset-validation-v2.json');
+export const HASH_FILE = path.join(ROOT, 'tests', 'fixtures', 'radar', 'dataset-validation-v2.sha256');
+export const VALIDATION_V1_FILE = path.join(ROOT, 'tests', 'fixtures', 'radar', 'dataset-validation.json');
 export const TUNING_FILE = path.join(ROOT, 'tests', 'fixtures', 'radar', 'dataset-tuning.json');
 
 /** Cantidades aprobadas: 25 imitaciones (al menos 5 por señal de la a a la d) y 25 legítimos. */
@@ -50,6 +55,11 @@ export function tuningDomains(text: string): Set<string> {
   return new Set([...tuning.imitations, ...tuning.legitimate].map((d) => d.domain.toLowerCase()));
 }
 
+/** Dominios que la v2 no puede repetir: los del conjunto de ajuste y los de la validación v1. */
+export function excludedDomains(): Set<string> {
+  return new Set([...tuningDomains(readFileSync(TUNING_FILE, 'utf8')), ...tuningDomains(readFileSync(VALIDATION_V1_FILE, 'utf8'))]);
+}
+
 /**
  * Revisa el archivo sin calcular puntajes. Devuelve la lista de problemas, en español; vacía si está bien.
  */
@@ -78,7 +88,7 @@ export function checkValidationSet(text: string, tuning: ReadonlySet<string>): s
     }
     if (seen.has(raw)) errors.push(`${where}: "${raw}" está repetido (ya aparece en ${seen.get(raw)}).`);
     else seen.set(raw, where);
-    if (tuning.has(raw)) errors.push(`${where}: "${raw}" ya está en el conjunto de ajuste.`);
+    if (tuning.has(raw)) errors.push(`${where}: "${raw}" ya está en el conjunto de ajuste o en la validación v1.`);
     return raw;
   };
 
@@ -122,7 +132,7 @@ export const COMMIT_PREFIX = 'test(radar): actualizar conjunto de validación';
 /** Ejecuta un comando. Devuelve el código de salida; escribe los mensajes con `log`. */
 export function run(command: string, args: readonly string[], log: (line: string) => void = console.log): number {
   const text = readFileSync(VALIDATION_FILE, 'utf8');
-  const errors = checkValidationSet(text, tuningDomains(readFileSync(TUNING_FILE, 'utf8')));
+  const errors = checkValidationSet(text, excludedDomains());
   if (command === 'check') {
     if (errors.length) {
       log(`El conjunto de validación tiene ${errors.length} problema(s):`);

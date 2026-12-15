@@ -202,7 +202,8 @@ flowchart LR
 
   ```mermaid
   flowchart LR
-    EV["Evento (CN y SAN)"] --> PR["prepare.ts<br/>una vez por Evento:<br/>Dominio registrado, etiquetas,<br/>forma canónica, esqueleto IDN"]
+    EV["Evento (CN y SAN)"] --> PR["prepare.ts<br/>una vez por Evento:<br/>Dominio registrado, etiquetas,<br/>etiqueta tapada, forma canónica,<br/>esqueleto IDN"]
+    EX["exceptions.ts<br/>Lista de excepciones"] --> PR
     PR --> SC["score.ts<br/>una vez por grupo de Lista de vigilancia"]
     SG["signals.ts<br/>señales a–f"] --> SC
     W["weights.ts<br/>pesos congelados"] --> SC
@@ -211,6 +212,8 @@ flowchart LR
   ```
 
   - **`radar-shared/watchlist.ts`:** normaliza las marcas (minúsculas, sin tildes ni espacios, de 3 a 30 caracteres) y convierte cada Dominio oficial a su Dominio registrado con `tldts`. La usan el servidor y, desde la tarea 17, la interfaz. `initial-watchlist.ts` trae las 9 marcas iniciales con sus 28 Dominios oficiales, verificados el 2026-12-13 con RDAP y con un documento oficial de cada empresa.
+  - **Reglas vigentes (2026-12-13):** `weights.ts` guarda los pesos: marca contenida 50, o 40 si está pegada a otra palabra y el dominio no tiene ninguna palabra de engaño; sustitución 75; error tipográfico 60, que solo no alcanza el umbral de 70 y no suma junto con la sustitución por el mismo cambio de letra; IDN 85; palabras de engaño +25; estructura +15. Las 26 palabras de engaño se buscan también pegadas a otras palabras y por su raíz (`verif` encuentra verificacion y verified).
+  - **Lista de excepciones (`exceptions.ts`):** palabras reales que contienen una marca, como `pineapple`, `applebees`, `amazonas` o `googly`. `prepare.ts` las tapa con `*` antes de buscar la marca, así que no suman para la marca contenida, la sustitución ni el error tipográfico. El resto del dominio se sigue analizando. Para ampliarla basta con agregar la palabra en ese archivo.
   - **Grupos:** las sesiones con la misma Lista de vigilancia (mismas marcas en el mismo orden y mismos Dominios oficiales) comparten el cálculo. Cada sesión aplica su propio umbral.
   - **Hallazgos:** cada sesión guarda sus últimos 500, con hasta 100 dominios cada uno, para el detalle (tarea 16).
   - **En pantalla:** la fila de una maleza va en fucsia, con un ícono de alerta, "Maleza imitadora · Parecida a <marca>" y el dominio neutralizado (`NeutralizedName`, que usa `DomainName` con la opción `neutralized`). `FindingsAnnouncer` anuncia al lector de pantalla como máximo una maleza cada 10 segundos.
@@ -243,7 +246,7 @@ flowchart LR
   ```
 
   Cada línea es un certificado en JSON: sus dominios, el emisor, las fechas de validez y el log de origen. La hora de recepción no va en el archivo, porque el Modo demo usará la hora real. El archivo trae 1.000 certificados legítimos inventados, 68 imitaciones en `.example` o `.test`, que cubren las 6 señales de sospecha: 12 por cada señal de la (a) a la (d), 10 con la marca contenida sola y 10 con estructura anómala, emisiones para `github.com` y `wikipedia.org`, certificados con 1.000 dominios o más, dominios con HTML y 6 líneas con formato inválido. Siempre sale igual, y una prueba comprueba que el archivo guardado está al día.
-- **Conjuntos de prueba de la detección (`tests/fixtures/radar/`):** `dataset-tuning.json` es el conjunto con el que se eligieron los pesos. `dataset-validation.json` lo completa la dueña del proyecto siguiendo `VALIDACION.md`. `scripts/radar-validation.ts` (`npm run radar:validation-check` y `npm run radar:validation-hash -- --reason "<motivo>"`) revisa su formato sin calcular puntajes y guarda su huella en `dataset-validation.sha256`. Son herramientas de desarrollo: no forman parte de la app.
+- **Conjuntos de prueba de la detección (`tests/fixtures/radar/`):** `dataset-tuning.json` es el conjunto con el que se eligieron los pesos (60 imitaciones y 55 legítimos). `dataset-validation-v2.json` es el conjunto de validación vigente: lo completa la dueña del proyecto siguiendo `VALIDACION.md`. `dataset-validation.json` (la v1) quedó contaminado por los cambios del 2026-12-13 y se guarda solo como registro, sin probarse. `scripts/radar-validation.ts` (`npm run radar:validation-check` y `npm run radar:validation-hash -- --reason "<motivo>"`) revisa el formato de la v2 sin calcular puntajes, rechaza los dominios que ya están en el ajuste o en la v1, y guarda su huella en `dataset-validation-v2.sha256`. Son herramientas de desarrollo: no forman parte de la app.
 - **Pruebas sin la Fuente CT real:** Vitest y Playwright arrancan con `CT_SOURCE_URL` vacía. Playwright, además, sube el cupo de conexiones por IP, porque abre el Radar muchas veces por minuto.
 
 ## Comando de terminal
@@ -326,4 +329,4 @@ Los resultados de las revisiones no se guardan: viven en memoria mientras la pes
 
 ---
 
-Última actualización: 2026-12-13 — Radar, tarea 11: archivo del conjunto de validación y comandos `radar:validation-check` y `radar:validation-hash`
+Última actualización: 2026-12-13 — Radar: Lista de excepciones (`exceptions.ts`), pesos y palabras de engaño nuevos, y conjunto de validación v2
