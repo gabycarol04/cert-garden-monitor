@@ -42,9 +42,9 @@ test.describe('cert-radar Requirement 6: Flores protegidas', () => {
     await expect(panel(page)).toContainText('9 marcas');
     await openPanel(page);
     await expect(brandItem(page, 'paypal')).toContainText('paypal.com');
-    await addBrand(page, 'Banco General', 'www.bancogeneral.com');
-    await expect(brandItem(page, 'bancogeneral')).toContainText('bancogeneral.com');
-    await expect(page.getByTestId('flowers-notice')).toHaveText('Se agregó bancogeneral.');
+    await addBrand(page, 'Banco Ejemplo', 'www.bancoejemplo.example');
+    await expect(brandItem(page, 'bancoejemplo')).toContainText('bancoejemplo.example');
+    await expect(page.getByTestId('flowers-notice')).toHaveText('Se agregó bancoejemplo.');
     await addBrand(page, 'tiendita');
     await expect(brandItem(page, 'tiendita')).toContainText('Sin dominios oficiales');
     await expect(panel(page)).toContainText('11 marcas');
@@ -52,9 +52,9 @@ test.describe('cert-radar Requirement 6: Flores protegidas', () => {
     expect((sent.filter((b) => 'watchlist' in b).at(-1)!.watchlist as { brand: string }[]).map((e) => e.brand)).toContain('tiendita');
     await page.reload();
     await expect(panel(page)).toContainText('11 marcas');
-    expect(((await stored(page, 'cgm.radar.watchlist')) as { brand: string; officials: string[] }[]).find((e) => e.brand === 'bancogeneral')).toEqual({
-      brand: 'bancogeneral',
-      officials: ['bancogeneral.com'],
+    expect(((await stored(page, 'cgm.radar.watchlist')) as { brand: string; officials: string[] }[]).find((e) => e.brand === 'bancoejemplo')).toEqual({
+      brand: 'bancoejemplo',
+      officials: ['bancoejemplo.example'],
     });
   });
 

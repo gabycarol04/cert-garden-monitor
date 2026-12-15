@@ -6,7 +6,7 @@ import { normalizeBrand, normalizeOfficial, validateWatchlist } from '@/lib/rada
 describe('cert-radar Requirement 6.3: normalizar marcas', () => {
   it.each([
     ['PayPal', 'paypal'],
-    ['  Banco General  ', 'bancogeneral'],
+    ['  Banco Ejemplo  ', 'bancoejemplo'],
     ['Telefónica', 'telefonica'],
     ['Peñalver', 'penalver'],
     ['mi-banco-24', 'mi-banco-24'],
@@ -14,7 +14,7 @@ describe('cert-radar Requirement 6.3: normalizar marcas', () => {
     expect(normalizeBrand(raw)).toEqual({ ok: true, brand: expected });
   });
 
-  it.each(['banco_general', 'banco.general', 'banco@general', 'бaнк', 'emoji🙂'])('Req 6.3: "%s" tiene caracteres no permitidos', (raw) => {
+  it.each(['banco_ejemplo', 'banco.ejemplo', 'banco@ejemplo', 'бaнк', 'emoji🙂'])('Req 6.3: "%s" tiene caracteres no permitidos', (raw) => {
     expect(normalizeBrand(raw)).toEqual({ ok: false, error: 'brand_chars' });
   });
 
@@ -28,9 +28,9 @@ describe('cert-radar Requirement 6.3: normalizar marcas', () => {
 
 describe('cert-radar Requirement 6.8: Dominios oficiales', () => {
   it('Req 6.8: se guarda el Dominio registrado, con las reglas de dominio del MVP', () => {
-    expect(normalizeOfficial('www.BancoGeneral.com')).toBe('bancogeneral.com');
+    expect(normalizeOfficial('www.BancoEjemplo.example')).toBe('bancoejemplo.example');
     expect(normalizeOfficial('https://login.banco.com.pa/ruta')).toBe('banco.com.pa');
-    expect(normalizeOfficial('bancogeneral.com:8443')).toBe('bancogeneral.com');
+    expect(normalizeOfficial('bancoejemplo.example:8443')).toBe('bancoejemplo.example');
     expect(normalizeOfficial('esto no es un dominio')).toBeNull();
     expect(normalizeOfficial('localhost')).toBeNull();
   });

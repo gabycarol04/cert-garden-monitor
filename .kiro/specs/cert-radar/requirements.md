@@ -4,7 +4,7 @@
 
 **Cert Radar** es la Fase 2 de Cert Garden Monitor. Agrega una vista "Radar" que muestra en vivo los certificados TLS que se emiten en el mundo, tomados de los logs públicos de **Certificate Transparency (CT)**, y resalta dos tipos de hallazgos:
 
-1. **Dominios sospechosos de phishing:** dominios recién certificados que imitan a una marca conocida (por ejemplo `paypa1-login.com` o `bancogeneral-seguro.xyz`).
+1. **Dominios sospechosos de phishing:** dominios recién certificados que imitan a una marca conocida (por ejemplo `paypa1-login.com` o `bancoejemplo-seguro.example`).
 2. **Emisiones inesperadas:** certificados nuevos para los dominios que el usuario ya vigila en su jardín, que podrían indicar un error de configuración o un ataque.
 
 El radar es una herramienta de **observación y aprendizaje**. Solo lee datos públicos de los logs de CT. Nunca visita, contacta ni reporta los dominios que detecta.
@@ -28,7 +28,7 @@ Para arrancar en local no hace falta ningún servicio externo: si no hay una Fue
 - **Fuente CT**: el servicio del que el Sistema recibe en tiempo real los certificados publicados en los logs de CT. Es opcional: se configura fuera del código.
 - **Evento**: un certificado recibido de la Fuente CT o del Modo demo, con sus dominios (CN y SAN), emisor, fechas y log de origen.
 - **Radar**: la vista que muestra los Eventos en vivo.
-- **Lista de vigilancia**: marcas o palabras que el usuario quiere proteger de imitaciones (por ejemplo `paypal`, `bancogeneral`).
+- **Lista de vigilancia**: marcas o palabras que el usuario quiere proteger de imitaciones (por ejemplo `paypal`, `bancoejemplo`).
 - **Lista de vigilancia inicial**: las marcas que trae el Radar la primera vez que se abre (Requirement 6.1), cada una con sus Dominios oficiales documentados en el diseño.
 - **Dominios oficiales**: los Dominios registrados que pertenecen de verdad a una marca (por ejemplo `paypal.com` para `paypal`). Para las marcas de la Lista de vigilancia inicial están documentados en el diseño; para las marcas que agrega el usuario, son los que él escribe, y si no escribe ninguno, la marca no tiene Dominios oficiales.
 - **Dominio registrado**: la parte de un dominio que alguien registra a su nombre, según la Public Suffix List (por ejemplo `paypal.com` en `login.paypal.com`, o `banco.com.pa` en `www.banco.com.pa`).
@@ -144,7 +144,7 @@ Para arrancar en local no hace falta ningún servicio externo: si no hay una Fue
 5. IF la Lista de vigilancia llega a 50 marcas THEN el Sistema SHALL impedir agregar más y mostrar el motivo.
 6. WHEN el usuario cierra y vuelve a abrir la app en el mismo navegador THEN el Sistema SHALL conservar su Lista de vigilancia, con los Dominios oficiales de cada marca.
 7. WHEN cambia la Lista de vigilancia THEN la detección del Requirement 7 SHALL aplicarse a los Eventos que lleguen desde ese momento, sin reprocesar los anteriores; las filas ya marcadas SHALL conservar su marca aunque se quite la marca de la Lista de vigilancia.
-8. WHEN el usuario agrega una marca THEN la Interfaz web SHALL ofrecer un campo opcional "Dominios oficiales", donde el usuario puede escribir uno o más Dominios registrados de esa marca (por ejemplo `bancogeneral.com`), validados con las reglas de dominio del MVP (Requirements 4.3 a 4.5), convertidos a su Dominio registrado (`www.bancogeneral.com` se guarda como `bancogeneral.com`) y hasta 20 por marca. IF el campo queda vacío THEN ningún dominio SHALL tratarse como oficial para esa marca.
+8. WHEN el usuario agrega una marca THEN la Interfaz web SHALL ofrecer un campo opcional "Dominios oficiales", donde el usuario puede escribir uno o más Dominios registrados de esa marca (por ejemplo `bancoejemplo.example`), validados con las reglas de dominio del MVP (Requirements 4.3 a 4.5), convertidos a su Dominio registrado (`www.bancoejemplo.example` se guarda como `bancoejemplo.example`) y hasta 20 por marca. IF el campo queda vacío THEN ningún dominio SHALL tratarse como oficial para esa marca.
 9. WHEN el usuario edita una marca de la Lista de vigilancia THEN SHALL poder agregar o quitar sus Dominios oficiales, incluidas las marcas de la Lista de vigilancia inicial.
 10. Un dominio de Mi lista SHALL no contar como Dominio oficial de ninguna marca de forma automática. WHEN el usuario agrega una marca y Mi lista tiene dominios cuyo nombre contiene esa marca THEN la Interfaz web SHALL sugerir marcarlos como Dominios oficiales de la marca, y SHALL marcarlos solo si el usuario lo confirma.
 11. IF la Lista de vigilancia queda vacía THEN el Radar SHALL indicarlo junto al contador de Dominios sospechosos ("No tienes flores protegidas: no se buscan imitaciones") y SHALL ofrecer "Restaurar lista inicial".

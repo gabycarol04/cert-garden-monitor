@@ -880,7 +880,7 @@ Siguen las reglas 5 y 6 de `tech.md`: cada prueba menciona el requisito que veri
 
 | Paquete | Dónde | Por qué la plataforma no alcanza |
 |---|---|---|
-| `tldts` | Servidor (`lib/radar/detect`) y navegador (`radar-shared/watchlist.ts`, solo en el panel "Flores protegidas") | Node, Next.js y el navegador no traen la Public Suffix List. Hace falta para el Dominio registrado (glosario, 7.2a, 7.4) y para que el panel guarde `www.bancogeneral.com` como `bancogeneral.com` (6.8) |
+| `tldts` | Servidor (`lib/radar/detect`) y navegador (`radar-shared/watchlist.ts`, solo en el panel "Flores protegidas") | Node, Next.js y el navegador no traen la Public Suffix List. Hace falta para el Dominio registrado (glosario, 7.2a, 7.4) y para que el panel guarde `www.bancoejemplo.example` como `bancoejemplo.example` (6.8) |
 | `ws` | Solo servidor (`certstream-source.ts`) | El cliente WebSocket de Node 24 no puede enviar *pings*, y `certstream-server-go` los exige |
 
 Las dos tienen versión fija en `package.json` (`tldts` 7.6.6, `ws` 8.23.2 y `@types/ws` 8.18.2), y `npm audit` no reporta vulnerabilidades.

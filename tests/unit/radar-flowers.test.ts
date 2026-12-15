@@ -13,7 +13,7 @@ const n = { normalizeBrand, normalizeOfficial };
 
 describe('cert-radar Requirements 6.6 y 7.3: lectura de lo guardado, con datos dañados', () => {
   it('Req 6.6: una lista guardada se lee con sus Dominios oficiales', () => {
-    const saved: WatchlistEntry[] = [{ brand: 'bancogeneral', officials: ['bancogeneral.com'] }];
+    const saved: WatchlistEntry[] = [{ brand: 'bancoejemplo', officials: ['bancoejemplo.example'] }];
     expect(parseStoredWatchlist(JSON.stringify(saved))).toEqual(saved);
   });
 
@@ -143,12 +143,12 @@ describe('cert-radar Requirements 6.7, 7.3 y 10.10: PUT de la Lista de vigilanci
   it('Req 6.7: la lista nueva se aplica a los Eventos que llegan desde ese momento', async () => {
     const s = await create();
     source.emit('paypa1-login.example');
-    expect((await s.put({ watchlist: [{ brand: 'BancoGeneral', officials: ['www.bancogeneral.com'] }] })).status).toBe(204);
-    expect(hub.getSession(s.sessionId)!.config.watchlist).toEqual([{ brand: 'bancogeneral', officials: ['bancogeneral.com'] }]);
+    expect((await s.put({ watchlist: [{ brand: 'BancoEjemplo', officials: ['www.bancoejemplo.example'] }] })).status).toBe(204);
+    expect(hub.getSession(s.sessionId)!.config.watchlist).toEqual([{ brand: 'bancoejemplo', officials: ['bancoejemplo.example'] }]);
     source.emit('paypa1-login.example');
-    source.emit('bancogenera1-login.example');
-    source.emit('bancogeneral.com');
-    expect(s.brands()).toEqual(['paypal', 'bancogeneral']);
+    source.emit('bancoejemp1o-login.example');
+    source.emit('bancoejemplo.example');
+    expect(s.brands()).toEqual(['paypal', 'bancoejemplo']);
   });
 
   it('Req 6.11: con la lista vacía no se buscan imitaciones', async () => {

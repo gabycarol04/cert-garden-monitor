@@ -74,7 +74,7 @@ describe('cert-radar Requirement 12.14: npm run radar:validation-check', () => {
 
   it('Req 12.14: la marca debe ser de la lista inicial, la señal de la a a la d, y no se aceptan Dominios oficiales', () => {
     const set = validSet();
-    set.imitations[0].brand = 'bancogeneral';
+    set.imitations[0].brand = 'bancoejemplo';
     set.imitations[1].signal = 'e';
     set.legitimate[0].domain = 'paypal.com';
     const errors = check(set);

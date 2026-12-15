@@ -30,7 +30,7 @@ export function normalizeBrand(raw: string): BrandResult {
 
 /**
  * Un Dominio oficial: se valida con las reglas de dominio del MVP (Requirements 4.3 a 4.5) y se
- * guarda su Dominio registrado, según la Public Suffix List (`www.bancogeneral.com` → `bancogeneral.com`).
+ * guarda su Dominio registrado, según la Public Suffix List (`www.bancoejemplo.example` → `bancoejemplo.example`).
  */
 export function normalizeOfficial(raw: string): string | null {
   const target = parseTarget(raw);

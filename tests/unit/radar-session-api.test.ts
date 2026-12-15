@@ -90,7 +90,7 @@ describe('cert-radar: crear una sesión (POST /api/radar/session)', () => {
     ['21 Dominios oficiales', { ...VALID, watchlist: [{ brand: 'paypal', officials: Array.from({ length: 21 }, (_, i) => `d${i}.com`) }] }, 'invalid_watchlist'],
     ['51 dominios en Mi lista', { ...VALID, myDomains: Array.from({ length: 51 }, (_, i) => `d${i}.com`) }, 'invalid_domains'],
     ['Mi lista con un número', { ...VALID, myDomains: [1] }, 'invalid_domains'],
-    ['una marca con caracteres no permitidos', { ...VALID, watchlist: [{ brand: 'banco_general', officials: [] }] }, 'invalid_watchlist'],
+    ['una marca con caracteres no permitidos', { ...VALID, watchlist: [{ brand: 'banco_ejemplo', officials: [] }] }, 'invalid_watchlist'],
     ['una marca repetida', { ...VALID, watchlist: [{ brand: 'paypal', officials: [] }, { brand: 'PayPal', officials: [] }] }, 'invalid_watchlist'],
     ['un Dominio oficial que no es un dominio', { ...VALID, watchlist: [{ brand: 'paypal', officials: ['no es un dominio'] }] }, 'invalid_watchlist'],
     ['umbral 72', { ...VALID, threshold: 72 }, 'invalid_threshold'],
