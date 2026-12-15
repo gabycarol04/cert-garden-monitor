@@ -1,6 +1,12 @@
 import type { Dictionary } from './es';
 
 /** English texts (Requirement 13). Must have the same keys as es.ts. */
+/** "the number 1", "the letter l" or "the letters rn", for substitution reasons (Requirement 7.5). */
+function charName(c: string): string {
+  if (/^\d$/.test(c)) return `the number ${c}`;
+  return c.length === 1 ? `the letter ${c}` : `the letters ${c}`;
+}
+
 export const en: Dictionary = {
   locale: 'en',
   appName: 'Cert Garden Monitor',
@@ -303,6 +309,56 @@ export const en: Dictionary = {
       active: (n: number) => (n === 1 ? '1 active filter' : `${n} active filters`),
       clear: 'Clear filters',
       noMatches: 'No certificate in the feed matches the filters.',
+      search: 'Search the domains',
+      searchPlaceholder: 'For example, paypal',
+      searchMin: 'Type at least 3 characters to search',
+    },
+    matches: {
+      lastMinute: (n: string) => `Matches in the last minute: ${n}`,
+      sample: 'The feed shows at most 20 per second, so it may be only a sample of them.',
+    },
+    detail: {
+      title: 'Certificate details',
+      open: 'Open the details',
+      loading: 'Loading the details…',
+      close: 'Close',
+      score: (n: number) => `Suspicion score: ${n} out of 100`,
+      reasonsTitle: 'Why it was flagged',
+      otherAlphabet: 'Uses letters from another alphabet',
+      displayForm: 'How it reads:',
+      punycodeForm: 'Technical form (punycode):',
+      received: 'Received',
+      issuer: 'Issuer',
+      notBefore: 'Valid from',
+      notAfter: 'Valid until',
+      log: 'Certificate Transparency log',
+      unknown: 'Not provided',
+      primary: 'Main domain',
+      extra: 'Additional domains',
+      domains: 'Certificate domains',
+      showingOf: (shown: string, total: string) => `Showing ${shown} of ${total} domains`,
+      crtsh: 'Search on crt.sh',
+      crtshHint: '(opens in a new tab)',
+      copy: 'Copy',
+      copied: 'Copied',
+      copyFailed: 'Could not copy',
+      gone: "This certificate is no longer in the radar's memory (the last 1,000 are kept), so all its domains and dates can't be shown. You can see it in full on crt.sh",
+      retry: 'Retry',
+      sproutTitle: 'Is this sprout normal?',
+      sproutNormal: 'It may be normal: many sites renew their certificate automatically every few weeks, and each renewal is a new certificate.',
+      sproutWorrying: "It may be worrying if you don't recognize the issuer, or if it's a subdomain you didn't create.",
+      sproutCheck: "What to check: whether the issuer is the one you always use, whether the subdomain exists, and whether someone on your team requested the certificate. If something doesn't add up, review who has access to your DNS and your certificate provider.",
+    },
+    reasons: {
+      contained: (brand: string) => `Contains the brand ${brand}`,
+      containedPartial: (brand: string) => `Contains the brand ${brand} inside another word`,
+      substitution: (from: string, to: string) => `Uses ${charName(from)} instead of ${charName(to)}`,
+      substitutionUnknown: 'Uses characters that look like the brand',
+      typo: (word: string) => `"${word}" is one letter away from the brand`,
+      idn: (skeleton: string) => `Uses letters from another alphabet that read as "${skeleton}"`,
+      deception: (word: string) => `Combines the brand with the word ${word}`,
+      manyLabels: 'Has many subdomains before the main name',
+      manyHyphens: 'Has many hyphens in one part of the name',
     },
   },
 };

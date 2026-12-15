@@ -2,6 +2,7 @@ import { RADAR_CLIENT_PING_MS, RADAR_RETRY_DELAYS_S } from '@/lib/config/radar-l
 import type {
   CreateSessionBody,
   CreateSessionResponse,
+  EventDetailResponse,
   InvalidBody,
   RadarMode,
   RadarSseEventName,
@@ -30,6 +31,9 @@ export interface ConnectionInfo {
   /** Con `failed`: el motivo que dio el servidor. */
   failure: InvalidBody['error'] | 'rejected' | null;
 }
+
+/** Resultado de pedir un detalle: el Evento, "ya no está en memoria" (410) o una falla de red. */
+export type DetailResult = { status: 'ok'; data: EventDetailResponse } | { status: 'gone' } | { status: 'error' };
 
 const SSE_EVENTS: readonly RadarSseEventName[] = ['ready', 'status', 'sample', 'finding', 'match', 'counters'];
 
@@ -123,6 +127,35 @@ export class RadarClient {
         }
       })
       .catch(() => {});
+  }
+
+  /**
+   * Cambia o borra la búsqueda en el servidor (Requirements 5.1 y 5.10). Sin sesión abierta no hace
+   * nada: la próxima conexión la envía con `body()`.
+   */
+  setSearch(q: string | null): void {
+    const id = this.sessionId;
+    if (!id || this.stopped) return;
+    void this.fetch(sessionUrl(id, '/search'), {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ q }),
+    }).catch(() => {});
+  }
+
+  /** Pide el detalle de un Evento (Requirements 9.1, 9.6 y 9.7). */
+  async fetchDetail(eventId: string): Promise<DetailResult> {
+    const id = this.sessionId;
+    if (!id) return { status: 'error' };
+    try {
+      const res = await this.fetch(sessionUrl(id, `/event/${encodeURIComponent(eventId)}`), { credentials: 'same-origin' });
+      if (res.status === 410) return { status: 'gone' };
+      if (!res.ok) return { status: 'error' };
+      return { status: 'ok', data: (await res.json()) as EventDetailResponse };
+    } catch {
+      return { status: 'error' };
+    }
   }
 
   private setInfo(patch: Partial<ConnectionInfo>): void {

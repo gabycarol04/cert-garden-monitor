@@ -1,6 +1,12 @@
 import type { CertIssue, CheckErrorCode, HealthStatus } from '@/types/cert';
 
 /** Textos en español. Es el idioma por defecto (Requirement 13.1) y define la forma del diccionario. */
+/** "el número 1", "la letra l" o "las letras rn", para los motivos de sustitución (Requirement 7.5). */
+function charName(c: string): string {
+  if (/^\d$/.test(c)) return `el número ${c}`;
+  return c.length === 1 ? `la letra ${c}` : `las letras ${c}`;
+}
+
 export const es = {
   /** Idioma para fechas y para el atributo lang de la página. */
   locale: 'es',
@@ -306,6 +312,56 @@ export const es = {
       active: (n: number) => (n === 1 ? '1 filtro activo' : `${n} filtros activos`),
       clear: 'Limpiar filtros',
       noMatches: 'Ningún certificado del flujo coincide con los filtros.',
+      search: 'Buscar en los dominios',
+      searchPlaceholder: 'Por ejemplo, paypal',
+      searchMin: 'Escribe al menos 3 caracteres para buscar',
+    },
+    matches: {
+      lastMinute: (n: string) => `Coincidencias en el último minuto: ${n}`,
+      sample: 'El flujo muestra como máximo 20 por segundo, así que puede ser solo una muestra de ellas.',
+    },
+    detail: {
+      title: 'Detalle del certificado',
+      open: 'Abrir el detalle',
+      loading: 'Cargando el detalle…',
+      close: 'Cerrar',
+      score: (n: number) => `Puntaje de sospecha: ${n} de 100`,
+      reasonsTitle: 'Por qué se marcó',
+      otherAlphabet: 'Usa letras de otro alfabeto',
+      displayForm: 'Cómo se lee:',
+      punycodeForm: 'Forma técnica (punycode):',
+      received: 'Recibido',
+      issuer: 'Emisor',
+      notBefore: 'Válido desde',
+      notAfter: 'Válido hasta',
+      log: 'Log de Certificate Transparency',
+      unknown: 'No informado',
+      primary: 'Dominio principal',
+      extra: 'Dominios adicionales',
+      domains: 'Dominios del certificado',
+      showingOf: (shown: string, total: string) => `Se muestran ${shown} de ${total} dominios`,
+      crtsh: 'Buscar en crt.sh',
+      crtshHint: '(se abre en una pestaña nueva)',
+      copy: 'Copiar',
+      copied: 'Copiado',
+      copyFailed: 'No se pudo copiar',
+      gone: 'Este certificado ya no está en la memoria del radar (se guardan los últimos 1.000), así que no se pueden mostrar todos sus dominios ni sus fechas. Puedes verlo completo en crt.sh',
+      retry: 'Reintentar',
+      sproutTitle: '¿Es normal este brote?',
+      sproutNormal: 'Puede ser normal: muchos sitios renuevan su certificado de forma automática cada pocas semanas, y cada renovación es un certificado nuevo.',
+      sproutWorrying: 'Puede ser preocupante si no reconoces al emisor, o si es un subdominio que tú no creaste.',
+      sproutCheck: 'Qué revisar: si el emisor es el que usas siempre, si el subdominio existe y si alguien de tu equipo pidió el certificado. Si algo no cuadra, revisa quién tiene acceso a tu DNS y a tu proveedor de certificados.',
+    },
+    reasons: {
+      contained: (brand: string) => `Contiene la marca ${brand}`,
+      containedPartial: (brand: string) => `Contiene la marca ${brand} dentro de otra palabra`,
+      substitution: (from: string, to: string) => `Usa ${charName(from)} en lugar de ${charName(to)}`,
+      substitutionUnknown: 'Usa caracteres parecidos a los de la marca',
+      typo: (word: string) => `"${word}" está a una letra de la marca`,
+      idn: (skeleton: string) => `Usa letras de otro alfabeto que se leen como "${skeleton}"`,
+      deception: (word: string) => `Combina la marca con la palabra ${word}`,
+      manyLabels: 'Tiene muchos subdominios antes del nombre principal',
+      manyHyphens: 'Tiene muchos guiones en una parte del nombre',
     },
   },
 };

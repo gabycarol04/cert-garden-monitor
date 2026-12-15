@@ -1,4 +1,11 @@
-import { RADAR_FINDINGS_PER_SESSION, RADAR_FINDING_DOMAINS_KEPT, RADAR_SAMPLE_PER_S, RADAR_THRESHOLD_DEFAULT } from '@/lib/config/radar-limits';
+import {
+  RADAR_COUNTER_WINDOW_S,
+  RADAR_FINDINGS_PER_SESSION,
+  RADAR_FINDING_DOMAINS_KEPT,
+  RADAR_MATCHES_PER_S,
+  RADAR_SAMPLE_PER_S,
+  RADAR_THRESHOLD_DEFAULT,
+} from '@/lib/config/radar-limits';
 import type { Finding, RadarEvent, RadarMode, RadarSseEventName, RadarSseMessages, WatchlistEntry } from '@/types/radar';
 import { watchedHosts } from './detect/emission';
 
@@ -47,6 +54,16 @@ export class RadarSession {
   private readonly findings = new Map<string, StoredFinding>();
   /** Hosts vigilados para las Emisiones inesperadas: Mi lista o la Lista de ejemplo, sin puerto (Requirement 8.1). */
   watched: ReadonlySet<string>;
+  /**
+   * Texto de búsqueda activo, en minúsculas, o null (Requirement 5.1). Solo vive aquí, en memoria, y
+   * nunca se escribe en logs (Requirement 10.9).
+   */
+  private searchText: string | null = null;
+  private matchSecond = -1;
+  private matchSent = 0;
+  /** Coincidencias por segundo de los últimos 60 segundos (Requirement 5.9). */
+  private readonly matchBuckets = new Array<number>(RADAR_COUNTER_WINDOW_S).fill(0);
+  private readonly matchBucketSecond = new Array<number>(RADAR_COUNTER_WINDOW_S).fill(-1);
 
   constructor(
     readonly id: string,
@@ -59,6 +76,62 @@ export class RadarSession {
     readonly config: SessionConfig = { watchlist: [], threshold: RADAR_THRESHOLD_DEFAULT, myDomains: [] },
   ) {
     this.watched = watchedHosts(config.myDomains);
+  }
+
+  get search(): string | null {
+    return this.searchText;
+  }
+
+  /**
+   * Cambia o borra la búsqueda (Requirements 5.1 y 5.10). La anterior se descarta entera: su texto,
+   * su cupo y su contador del último minuto.
+   */
+  setSearch(q: string | null): void {
+    this.searchText = q === null ? null : q.toLowerCase();
+    this.matchSecond = -1;
+    this.matchSent = 0;
+    this.matchBuckets.fill(0);
+    this.matchBucketSecond.fill(-1);
+  }
+
+  /**
+   * Si algún dominio contiene el texto buscado, como texto literal y sin distinguir mayúsculas
+   * (Requirement 5.7). Usa `includes`, nunca una expresión regular, así que el costo crece en forma
+   * lineal con el largo y un texto como `(a+)+$` no puede bloquear el servidor.
+   */
+  matchesSearch(domains: readonly string[]): boolean {
+    const q = this.searchText;
+    if (q === null) return false;
+    return domains.some((d) => d.toLowerCase().includes(q));
+  }
+
+  /** Cuenta una coincidencia y dice si cabe en el cupo de 20 por segundo (Requirement 5.9). */
+  takeMatchSlot(nowMs: number): boolean {
+    const second = Math.floor(nowMs / 1000);
+    const i = second % RADAR_COUNTER_WINDOW_S;
+    if (this.matchBucketSecond[i] !== second) {
+      this.matchBucketSecond[i] = second;
+      this.matchBuckets[i] = 0;
+    }
+    this.matchBuckets[i] += 1;
+    if (second !== this.matchSecond) {
+      this.matchSecond = second;
+      this.matchSent = 0;
+    }
+    if (this.matchSent >= RADAR_MATCHES_PER_S) return false;
+    this.matchSent += 1;
+    return true;
+  }
+
+  /** Coincidencias del último minuto, o null si no hay búsqueda (Requirement 5.9). */
+  matchesLastMinute(nowMs: number): number | null {
+    if (this.searchText === null) return null;
+    const second = Math.floor(nowMs / 1000);
+    let sum = 0;
+    for (let i = 0; i < RADAR_COUNTER_WINDOW_S; i++) {
+      if (second - this.matchBucketSecond[i] < RADAR_COUNTER_WINDOW_S) sum += this.matchBuckets[i];
+    }
+    return sum;
   }
 
   /** Reemplaza Mi lista cuando el navegador la vuelve a enviar (Requirement 10.9). */

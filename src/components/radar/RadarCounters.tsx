@@ -12,7 +12,7 @@ const card = 'flex flex-col gap-1 rounded-2xl border border-stone-200 bg-white p
  */
 export function RadarCounters() {
   const { t, locale } = useI18n();
-  const { counters, weeds, sprouts } = useRadar();
+  const { counters, weeds, sprouts, search } = useRadar();
   const c = t.radar.counters;
   const terms = t.radar.terms;
   const n = (value: number | undefined) => (value ?? 0).toLocaleString(locale);
@@ -53,6 +53,13 @@ export function RadarCounters() {
           </dd>
         </div>
       </dl>
+      {/* Requirement 5.9: con una búsqueda activa, el total del último minuto y que el flujo es una muestra. */}
+      {search !== null && counters?.matchesLastMinute != null && (
+        <p className="text-sm" data-testid="matches-last-minute">
+          <span className="font-medium">{t.radar.matches.lastMinute(n(counters.matchesLastMinute))}</span>{' '}
+          <span className="text-stone-600 dark:text-stone-400">{t.radar.matches.sample}</span>
+        </p>
+      )}
       {/* Requirement 1.7: los certificados con formato inválido se cuentan aparte. */}
       <p className="text-sm text-stone-600 dark:text-stone-400">
         {c.discarded} <span className="tabular-nums">{n(counters?.discarded)}</span>

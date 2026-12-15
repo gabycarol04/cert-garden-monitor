@@ -5,6 +5,20 @@ import type { EventSummary, Finding } from '@/types/radar';
 export interface FeedRow {
   event: EventSummary;
   finding: Finding | null;
+  /** El texto de búsqueda con que coincidió, si llegó como coincidencia (Requirement 5.1). */
+  match?: string;
+}
+
+/**
+ * Marca una fila como coincidencia de la búsqueda `q`. Si el Evento ya está en el flujo (por
+ * ejemplo, un Hallazgo que también coincide), se marca esa fila en lugar de repetirla.
+ */
+export function pushMatch(rows: readonly FeedRow[], event: EventSummary, q: string, max = RADAR_FEED_ROWS): FeedRow[] {
+  const i = rows.findIndex((r) => r.event.id === event.id);
+  if (i < 0) return pushRow(rows, { event, finding: null, match: q }, max);
+  const next = [...rows];
+  next[i] = { ...next[i], match: q };
+  return next;
 }
 
 /** Agrega una fila arriba del flujo y elimina las más antiguas por encima de 200 (cert-radar, Requirement 4.3). */

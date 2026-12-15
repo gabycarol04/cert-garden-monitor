@@ -8,6 +8,7 @@ import {
   readRadarEnvLimits,
 } from '@/lib/config/radar-limits';
 import type { Counters, EventSummary, Finding, RadarEvent, RadarMode } from '@/types/radar';
+import { toDisplayDomain } from './detect/display';
 import { findEmission } from './detect/emission';
 import { prepareEvent, type PreparedDomain } from './detect/prepare';
 import { bestSuspicion, compileWatchlist, isSuspicious, type CompiledBrand, type Suspicion } from './detect/score';
@@ -175,7 +176,7 @@ export class RadarHub {
       totalSinceOpen: window.total - session.totalAtOpen,
       discarded: window.discarded,
       capacityDroppedSinceOpen: window.capacityDropped - session.capacityDroppedAtOpen,
-      matchesLastMinute: null,
+      matchesLastMinute: session.matchesLastMinute(now),
     };
   }
 
@@ -280,9 +281,17 @@ export class RadarHub {
     // El trabajo común se hace una vez por Evento, y el puntaje una vez por grupo (Requirement 7.6).
     let prepared: PreparedDomain[] | null = null;
     const byGroup = new Map<string, Suspicion | null>();
+    let display: Map<string, string> | null = null;
     for (const id of subscribers) {
       const session = this.sessions.get(id);
       if (!session?.attached) continue;
+      // Búsqueda (Requirements 5.1 y 5.9): se busca en todos los Eventos, no solo en la muestra.
+      const matched = session.matchesSearch(event.domains);
+      const sendMatch = () => {
+        if (!matched || !session.takeMatchSlot(now)) return;
+        summary ??= summarize(event);
+        session.send('match', summary);
+      };
       // Regla de prioridad (Requirement 8.7): si es un brote en tu terreno, no se calcula la sospecha.
       const emission = findEmission(event.domains, session.watched);
       if (emission) {
@@ -290,6 +299,7 @@ export class RadarHub {
         const finding: Finding = { kind: 'emission', event: summary, ...emission };
         session.storeFinding(finding, event);
         session.send('finding', finding);
+        sendMatch();
         continue;
       }
       if (session.groupKey) {
@@ -302,11 +312,23 @@ export class RadarHub {
         if (suspicion && isSuspicious(suspicion.score, session.config.threshold)) {
           // Los Hallazgos siempre se envían y no usan el cupo de la muestra (Requirement 4.2).
           summary ??= summarize(event);
-          const finding: Finding = { kind: 'suspicious', event: summary, ...suspicion };
+          display ??= new Map();
+          let displayDomain = display.get(suspicion.domain);
+          if (displayDomain === undefined) {
+            displayDomain = toDisplayDomain(suspicion.domain);
+            display.set(suspicion.domain, displayDomain);
+          }
+          const finding: Finding = { kind: 'suspicious', event: summary, ...suspicion, displayDomain };
           session.storeFinding(finding, event);
           session.send('finding', finding);
+          sendMatch();
           continue;
         }
+      }
+      // Con una búsqueda activa, el flujo muestra solo sus coincidencias: no se envía la muestra.
+      if (session.search !== null) {
+        sendMatch();
+        continue;
       }
       if (!session.takeSampleSlot(now)) continue;
       summary ??= summarize(event);

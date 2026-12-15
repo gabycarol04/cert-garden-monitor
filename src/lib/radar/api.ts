@@ -1,11 +1,14 @@
 import { RADAR_BODY_MAX_BYTES } from '@/lib/config/radar-limits';
 import { initialMode } from '@/lib/radar-shared/initial-mode';
 import { validateWatchlist } from '@/lib/radar-shared/watchlist';
-import type { CreateSessionResponse, InvalidBody } from '@/types/radar';
-import type { RadarHub } from './hub';
+import type { CreateSessionResponse, EventDetailResponse, InvalidBody } from '@/types/radar';
+import { summarize, type RadarHub } from './hub';
 import type { RadarOutgoing } from './session';
 import { clearSessionCookie, createSessionSecret, readSessionSecrets, sessionCookie } from './session-cookie';
-import { parseCreateSessionBody, parseUpdateSessionBody } from './validate';
+import { parseCreateSessionBody, parseSearchBody, parseUpdateSessionBody } from './validate';
+
+/** Un cuerpo de búsqueda válido ocupa unos pocos cientos de bytes: 100 caracteres de hasta 4 bytes. */
+const SEARCH_BODY_MAX_BYTES = 1024;
 
 /**
  * Lógica de las rutas de sesión del Radar (cert-radar, sección "Transporte" del diseño).
@@ -57,6 +60,8 @@ export async function handleCreateSession(request: Request, hub: RadarHub): Prom
     threshold: parsed.body.threshold,
     myDomains: parsed.body.myDomains,
   });
+  // Al reconectar, la sesión nueva sigue con la búsqueda que había (Requirement 1.9).
+  if (parsed.body.search !== null) session.setSearch(parsed.body.search);
   const body: CreateSessionResponse = { sessionId: session.id, mode: session.mode, liveAvailable: hub.liveAvailable };
   return json(body, 201, { 'Set-Cookie': sessionCookie(session.id, secret) });
 }
@@ -75,6 +80,51 @@ export async function handleUpdateSession(request: Request, sessionId: string, h
   if (!parsed.ok) return json({ error: parsed.error } satisfies InvalidBody, 400);
   hub.updateMyDomains(session.id, parsed.myDomains);
   return new Response(null, { status: 204, headers: NO_STORE });
+}
+
+/**
+ * `PUT /api/radar/session/[id]/search`: cambia o borra la búsqueda (Requirements 5.1, 5.10 y 10.10).
+ * Acepta `{ q }` con un texto de 3 a 100 caracteres, o `{ q: null }` para borrarla.
+ */
+export async function handleSearch(request: Request, sessionId: string, hub: RadarHub): Promise<Response> {
+  const session = hub.authorize(sessionId, readSessionSecrets(request.headers.get('cookie')));
+  if (!session) return notFound();
+  const raw = await readBodyLimited(request, SEARCH_BODY_MAX_BYTES);
+  if (raw === null) return json({ error: 'invalid_body' } satisfies InvalidBody, 413);
+  const parsed = parseSearchBody(raw);
+  if (!parsed.ok) return json({ error: parsed.error } satisfies InvalidBody, 400);
+  session.setSearch(parsed.q);
+  return new Response(null, { status: 204, headers: NO_STORE });
+}
+
+/**
+ * `GET /api/radar/session/[id]/event/[eventId]`: el detalle de un Evento (Requirements 9.1, 9.2,
+ * 9.6 y 9.7). Un Hallazgo de esta sesión sale de su copia, con hasta 100 dominios, aunque el Evento
+ * ya no esté entre los últimos 1.000. Un Evento normal sale de esos 1.000; si ya salió, responde 410.
+ */
+export function handleEventDetail(request: Request, sessionId: string, eventId: string, hub: RadarHub): Response {
+  const session = hub.authorize(sessionId, readSessionSecrets(request.headers.get('cookie')));
+  if (!session) return notFound();
+  const stored = session.getFinding(eventId);
+  if (stored) {
+    const { finding, domains, domainsTotal, notBefore, notAfter, logName } = stored;
+    const body: EventDetailResponse = { event: { ...finding.event, domains, domainsTotal, notBefore, notAfter, logName }, finding };
+    return json(body, 200);
+  }
+  const event = hub.getEvent(eventId);
+  if (!event) return new Response(null, { status: 410, headers: NO_STORE });
+  const body: EventDetailResponse = {
+    event: {
+      ...summarize(event),
+      domains: event.domains,
+      domainsTotal: event.domains.length + event.domainsOmitted,
+      notBefore: event.notBefore,
+      notAfter: event.notAfter,
+      logName: event.logName,
+    },
+    finding: null,
+  };
+  return json(body, 200);
 }
 
 /** `DELETE /api/radar/session/[id]`: cierra la sesión y borra la cookie. */

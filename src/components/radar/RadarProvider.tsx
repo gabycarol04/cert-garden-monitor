@@ -1,8 +1,8 @@
 'use client';
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { RadarClient, type ConnectionInfo } from '@/lib/client/radar-client';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { RadarClient, type ConnectionInfo, type DetailResult } from '@/lib/client/radar-client';
 import { addEmission, radarMyDomains } from '@/lib/client/radar-emissions';
-import { pushRow, shouldAnnounce, type FeedRow } from '@/lib/client/radar-feed';
+import { pushMatch, pushRow, shouldAnnounce, type FeedRow } from '@/lib/client/radar-feed';
 import { RADAR_THRESHOLD_DEFAULT } from '@/lib/config/radar-limits';
 import { INITIAL_WATCHLIST } from '@/lib/radar-shared/initial-watchlist';
 import { domainsStore } from '@/lib/storage/local-store';
@@ -32,6 +32,12 @@ interface RadarState {
   lastLiveEventAt: string | null;
   /** Se oculta el aviso de "hallazgos que no se recuperan" (Requirement 1.9). */
   dismissRecovered: () => void;
+  /** La búsqueda que se envió al servidor, en minúsculas, o null (Requirement 5.1). */
+  search: string | null;
+  /** Envía o borra la búsqueda. Solo recibe textos ya validados de 3 a 100 caracteres, o null. */
+  setSearch: (q: string | null) => void;
+  /** Pide el detalle de un Evento (Requirement 9.1). */
+  fetchDetail: (eventId: string) => Promise<DetailResult>;
 }
 
 const RadarContext = createContext<RadarState | null>(null);
@@ -51,18 +57,23 @@ export function RadarProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<SproutToast | null>(null);
   const [announced, setAnnounced] = useState<Finding | null>(null);
   const [lastLiveEventAt, setLastLiveEventAt] = useState<string | null>(null);
+  const [search, setSearchState] = useState<string | null>(null);
+  const clientRef = useRef<RadarClient | null>(null);
+  // La búsqueda también la lee el cliente al reconectar, fuera del ciclo de React.
+  const searchRef = useRef<string | null>(null);
 
   useEffect(() => {
     let lastAnnouncedAt: number | null = null;
     const client = new RadarClient({
       // Hasta la tarea 17 ("Flores protegidas") se envía siempre la Lista de vigilancia inicial, y el modo guardado desde la 19.
       // Mi lista vacía hace que el servidor use la Lista de ejemplo (Requirement 8.1).
+      // Al reconectar, la sesión nueva lleva la búsqueda del momento (Requirement 1.9).
       body: () => ({
         watchlist: [...INITIAL_WATCHLIST],
         myDomains: radarMyDomains(domainsStore.get()),
         threshold: RADAR_THRESHOLD_DEFAULT,
         savedMode: null,
-        search: null,
+        search: searchRef.current,
       }),
       onConnection: setConnection,
       onMessage: (message) => {
@@ -70,6 +81,11 @@ export function RadarProvider({ children }: { children: ReactNode }) {
           case 'sample':
             setRows((current) => pushRow(current, { event: message.data, finding: null }));
             break;
+          case 'match': {
+            const q = searchRef.current;
+            if (q !== null) setRows((current) => pushMatch(current, message.data, q));
+            break;
+          }
           case 'finding': {
             const finding = message.data;
             setRows((current) => pushRow(current, { event: finding.event, finding }));
@@ -98,6 +114,7 @@ export function RadarProvider({ children }: { children: ReactNode }) {
         }
       },
     });
+    clientRef.current = client;
     client.start();
     // Si Mi lista cambia, también desde otra pestaña, se reenvía al servidor (Requirement 10.9).
     let sentDomains = JSON.stringify(radarMyDomains(domainsStore.get()));
@@ -120,8 +137,22 @@ export function RadarProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('pageshow', onShow);
       unsubscribeDomains();
       client.stop();
+      clientRef.current = null;
     };
   }, []);
+
+  // Estables entre renders: RadarView las usa como dependencia de su espera de 300 ms.
+  const setSearch = useCallback((q: string | null) => {
+    const next = q === null ? null : q.toLowerCase();
+    if (next === searchRef.current) return;
+    searchRef.current = next;
+    setSearchState(next);
+    clientRef.current?.setSearch(next);
+  }, []);
+  const fetchDetail = useCallback(
+    (eventId: string): Promise<DetailResult> => clientRef.current?.fetchDetail(eventId) ?? Promise.resolve({ status: 'error' }),
+    [],
+  );
 
   const value: RadarState = {
     connection,
@@ -134,6 +165,9 @@ export function RadarProvider({ children }: { children: ReactNode }) {
     announced,
     lastLiveEventAt,
     dismissRecovered: () => setConnection((c) => ({ ...c, recoveredFromLoss: false })),
+    search,
+    setSearch,
+    fetchDetail,
   };
   return <RadarContext.Provider value={value}>{children}</RadarContext.Provider>;
 }

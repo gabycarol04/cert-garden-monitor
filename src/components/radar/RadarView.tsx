@@ -1,13 +1,14 @@
 'use client';
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { FeedRow } from '@/lib/client/radar-feed';
+import { RADAR_SEARCH_DEBOUNCE_MS } from '@/lib/config/radar-limits';
 import { onlyFindingsStore } from '@/lib/storage/radar-store';
 import { ConnectionStatus } from './ConnectionStatus';
 import { EmissionToast } from './EmissionToast';
 import { EventFeed } from './EventFeed';
 import { FindingsAnnouncer } from './FindingsAnnouncer';
 import { RadarCounters } from './RadarCounters';
-import { RadarFilters } from './RadarFilters';
+import { RadarFilters, searchToSend } from './RadarFilters';
 import { DemoNotice, IntroNotice, RecoveredNotice, ResponsibleNotice } from './RadarNotices';
 import { RadarProvider, useRadar } from './RadarProvider';
 import { SeedStrip } from './SeedStrip';
@@ -16,7 +17,7 @@ import { SproutHistory } from './SproutHistory';
 /**
  * Vista Radar (cert-radar, Requirement 3.2). De arriba hacia abajo: franja, aviso de uso
  * responsable, aviso del Modo demo, explicación de la primera visita, estado, contadores, filtros,
- * flujo e historial de brotes. La búsqueda se agrega en la tarea 15, dentro de los filtros.
+ * flujo e historial de brotes.
  */
 export function RadarView() {
   return (
@@ -29,12 +30,20 @@ export function RadarView() {
 const NO_ISSUERS: ReadonlySet<string> = new Set();
 
 function RadarLayout() {
-  const { counters, rows } = useRadar();
+  const { counters, rows, search, setSearch } = useRadar();
   // "Solo hallazgos" se conserva al recargar; los emisores elegidos no (Requirement 5.6).
   const onlyFindings = useSyncExternalStore(onlyFindingsStore.subscribe, onlyFindingsStore.get, onlyFindingsStore.getServer);
   const [issuers, setIssuers] = useState<ReadonlySet<string>>(NO_ISSUERS);
+  // La búsqueda no se guarda en ningún lado: se pierde al recargar (Requirement 5.6).
+  const [text, setText] = useState('');
+  // Se envía cuando el usuario deja de escribir 300 ms; con menos de 3 caracteres, se borra (5.1 y 5.8).
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(searchToSend(text)), RADAR_SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [text, setSearch]);
   const share = (kind: 'suspicious' | 'emission') => (rows.length === 0 ? 0 : rows.filter((r) => r.finding?.kind === kind).length / rows.length);
-  const visible = (row: FeedRow) => (!onlyFindings || row.finding !== null) && (issuers.size === 0 || issuers.has(row.event.issuer));
+  const visible = (row: FeedRow) =>
+    (search === null || row.match === search) && (!onlyFindings || row.finding !== null) && (issuers.size === 0 || issuers.has(row.event.issuer));
   return (
     <div className="flex flex-col gap-4">
       <SeedStrip eventsLast60s={counters?.eventsLast60s ?? 0} weedShare={share('suspicious')} sproutShare={share('emission')} />
@@ -45,12 +54,15 @@ function RadarLayout() {
       <RecoveredNotice />
       <RadarCounters />
       <RadarFilters
-        value={{ onlyFindings, issuers }}
+        value={{ text, onlyFindings, issuers }}
+        onText={setText}
         onOnlyFindings={(on) => onlyFindingsStore.set(on)}
         onIssuers={setIssuers}
         onClear={() => {
           onlyFindingsStore.set(false);
           setIssuers(NO_ISSUERS);
+          setText('');
+          setSearch(null);
         }}
       />
       <EventFeed visible={visible} />

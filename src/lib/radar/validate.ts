@@ -55,6 +55,23 @@ function parseDomains(value: unknown): string[] | null {
   return [...new Set(result)];
 }
 
+export type SearchParseResult = { ok: true; q: string | null } | { ok: false; error: InvalidBody['error'] };
+
+/** Cuerpo de `PUT /api/radar/session/[id]/search`: solo `{ q }`, con null o de 3 a 100 caracteres (Requirement 10.10). */
+export function parseSearchBody(raw: string): SearchParseResult {
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return { ok: false, error: 'invalid_body' };
+  }
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return { ok: false, error: 'invalid_body' };
+  const keys = Object.keys(value);
+  if (keys.length !== 1 || keys[0] !== 'q') return { ok: false, error: 'invalid_body' };
+  const { q } = value as { q: unknown };
+  return isValidSearch(q) ? { ok: true, q } : { ok: false, error: 'invalid_search' };
+}
+
 export type UpdateParseResult = { ok: true; myDomains: string[] } | { ok: false; error: InvalidBody['error'] };
 
 /**

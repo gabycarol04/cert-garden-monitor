@@ -31,7 +31,7 @@ const sprout = (id: string, domain: string, watched: string, issuer?: string): F
 });
 const weed = (id: string, domain: string, brand: string, issuer?: string): FakeMessage => ({
   event: 'finding',
-  data: { kind: 'suspicious', event: summary(id, domain, issuer), domain, brand, score: 75, reasons: [] },
+  data: { kind: 'suspicious', event: summary(id, domain, issuer), domain, displayDomain: domain, brand, score: 75, reasons: [] },
 });
 
 /**

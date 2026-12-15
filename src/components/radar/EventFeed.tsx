@@ -1,14 +1,15 @@
 'use client';
-import { AlertTriangle, Pause, Play, Sprout } from 'lucide-react';
-import { useState, type KeyboardEvent } from 'react';
+import { AlertTriangle, Languages, Pause, Play, Sprout } from 'lucide-react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { formatClock, type FeedRow } from '@/lib/client/radar-feed';
 import { DomainName } from '../DomainName';
+import { EventDetail } from './EventDetail';
 import { useI18n } from '../I18nProvider';
 import { MetaphorTerm } from './MetaphorTerm';
 import { NeutralizedName } from './NeutralizedName';
 import { useRadar } from './RadarProvider';
 
-type PauseReason = 'button' | 'hover' | 'focus';
+type PauseReason = 'button' | 'hover' | 'focus' | 'detail';
 
 /**
  * Una fila del flujo: hora local, dominio principal, dominios adicionales y emisor (Requirement 4.1).
@@ -16,7 +17,7 @@ type PauseReason = 'button' | 'hover' | 'focus';
  * marca imitada, y sus dominios se muestran neutralizados (Requirements 4.8, 4.9 y 7.7). Un brote en
  * tu terreno se resalta en celeste con borde punteado, el ícono de un brote y su etiqueta (4.7 y 4.11).
  */
-function EventRow({ row, active, onFocus }: { row: FeedRow; active: boolean; onFocus: () => void }) {
+function EventRow({ row, active, onFocus, onOpen }: { row: FeedRow; active: boolean; onFocus: () => void; onOpen: () => void }) {
   const { t, locale } = useI18n();
   const f = t.radar.feed;
   const { event, finding } = row;
@@ -27,9 +28,17 @@ function EventRow({ row, active, onFocus }: { row: FeedRow; active: boolean; onF
     <li
       tabIndex={active ? 0 : -1}
       onFocus={onFocus}
+      // Requirement 9.1 y 11.3: un clic o Enter abre el detalle.
+      onClick={onOpen}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          onOpen();
+        }
+      }}
       data-event-id={event.id}
       data-kind={weed ? 'weed' : sprout ? 'sprout' : 'seed'}
-      className={`grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 px-4 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-inset sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,16rem)] ${
+      className={`grid cursor-pointer grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 px-4 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-inset sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,16rem)] ${
         weed
           ? 'border-l-4 border-solid border-amber-600 bg-amber-50 text-amber-950 dark:border-amber-400 dark:bg-amber-950/50 dark:text-amber-50'
           : sprout
@@ -56,7 +65,14 @@ function EventRow({ row, active, onFocus }: { row: FeedRow; active: boolean; onF
           </span>
         )}
         {/* Requirement 10.3: todo el contenido del Evento se muestra como texto. */}
-        {weed ? <NeutralizedName domain={event.primaryDomain} className="font-medium" /> : <DomainName domain={event.primaryDomain} className="font-medium" />}
+        {/* Requirement 4.12: una maleza con punycode se muestra traducida y neutralizada, nunca como xn--. */}
+        {weed && weed.displayDomain !== weed.domain && (
+          <span className="mr-2 inline-flex items-center gap-1 text-sm font-medium" data-testid="other-alphabet">
+            <Languages className="size-4 shrink-0" aria-hidden="true" />
+            {t.radar.detail.otherAlphabet}
+          </span>
+        )}
+        {weed ? <NeutralizedName domain={weed.displayDomain} className="font-medium" /> : <DomainName domain={event.primaryDomain} className="font-medium" />}
         {event.extraCount > 0 && (
           <span className={`ml-2 text-sm ${highlighted ? '' : 'text-stone-600 dark:text-stone-400'}`} aria-label={f.moreLabel(event.extraCount)}>
             {f.more(event.extraCount)}
@@ -71,7 +87,7 @@ function EventRow({ row, active, onFocus }: { row: FeedRow; active: boolean; onF
   );
 }
 /**
- * Flujo de certificados (cert-radar, Requirements 4.1 a 4.5, 4.10 y 11.3). Las filas nuevas van
+ * Flujo de certificados (cert-radar, Requirements 4.1 a 4.5, 4.10, 9.1, 9.4 y 11.3). Las filas nuevas van
  * arriba. Mientras está en pausa, por el botón, por el cursor encima o por el foco del teclado, se
  * muestra una foto fija; los contadores siguen actualizándose. No tiene animaciones de
  * desplazamiento, así que cumple también con el movimiento reducido.
@@ -83,14 +99,33 @@ export function EventFeed({ visible }: { visible?: (row: FeedRow) => boolean }) 
   const [reasons, setReasons] = useState<ReadonlySet<PauseReason>>(new Set());
   const [frozen, setFrozen] = useState<FeedRow[] | null>(null);
   const [active, setActive] = useState(0);
+  const [detail, setDetail] = useState<FeedRow | null>(null);
+  const rowsRef = useRef(rows);
+  useEffect(() => {
+    rowsRef.current = rows;
+  }, [rows]);
 
+  // Con actualizaciones en función del valor anterior, porque abrir el detalle y mover el foco pasan a la vez.
   const setReason = (reason: PauseReason, on: boolean) => {
-    const next = new Set(reasons);
-    if (on) next.add(reason);
-    else next.delete(reason);
-    if (reasons.size === 0 && next.size > 0) setFrozen(rows);
-    if (reasons.size > 0 && next.size === 0) setFrozen(null);
-    setReasons(next);
+    setReasons((prev) => {
+      if (prev.has(reason) === on) return prev;
+      const next = new Set(prev);
+      if (on) next.add(reason);
+      else next.delete(reason);
+      if (prev.size === 0 && next.size > 0) setFrozen(rowsRef.current);
+      if (prev.size > 0 && next.size === 0) setFrozen(null);
+      return next;
+    });
+  };
+
+  // Requirements 9.1 y 9.4: el detalle pausa el flujo y, al cerrarlo, se reanuda si no estaba en pausa por otro motivo.
+  const openDetail = (row: FeedRow) => {
+    setReason('detail', true);
+    setDetail(row);
+  };
+  const closeDetail = () => {
+    setDetail(null);
+    setReason('detail', false);
   };
 
   // Los filtros del navegador (Requirement 5) se aplican sobre lo recibido; los contadores no cambian.
@@ -144,15 +179,17 @@ export function EventFeed({ visible }: { visible?: (row: FeedRow) => boolean }) 
           onKeyDown={onKeyDown}
           onPointerEnter={(e) => e.pointerType === 'mouse' && setReason('hover', true)}
           onPointerLeave={(e) => e.pointerType === 'mouse' && setReason('hover', false)}
-          onFocus={() => !reasons.has('focus') && setReason('focus', true)}
+          // Solo el foco del teclado pausa: un clic abre el detalle, y al cerrarlo el flujo sigue (9.4).
+          onFocus={(e) => e.target.matches(':focus-visible') && setReason('focus', true)}
           onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setReason('focus', false)}
           className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white dark:divide-stone-800 dark:border-stone-800 dark:bg-stone-900"
         >
           {shown.map((row, i) => (
-            <EventRow key={row.event.id} row={row} active={i === activeIndex} onFocus={() => setActive(i)} />
+            <EventRow key={row.event.id} row={row} active={i === activeIndex} onFocus={() => setActive(i)} onOpen={() => openDetail(row)} />
           ))}
         </ol>
       )}
+      {detail && <EventDetail key={detail.event.id} row={detail} onClose={closeDetail} />}
     </section>
   );
 }

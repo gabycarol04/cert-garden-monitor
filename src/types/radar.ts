@@ -69,7 +69,10 @@ export type Finding =
   | {
       kind: 'suspicious';
       event: EventSummary;
+      /** El dominio sospechoso, tal como llegó (con `xn--` si usa punycode). */
       domain: string;
+      /** El mismo dominio con las etiquetas `xn--` traducidas a sus letras originales (Requirement 4.12). */
+      displayDomain: string;
       brand: string;
       score: number;
       reasons: Reason[];
@@ -164,6 +167,15 @@ export interface UpdateSessionBody {
 /** `PUT /api/radar/session/[id]/search`: null borra la búsqueda (Requirement 5.10). */
 export interface SearchBody {
   q: string | null;
+}
+
+/**
+ * `GET /api/radar/session/[id]/event/[eventId]` (Requirements 9.1, 9.2 y 9.7): el Evento completo
+ * y, si es un Hallazgo de esta sesión, el Hallazgo. Responde 410 si el servidor ya no lo conserva (9.6).
+ */
+export interface EventDetailResponse {
+  event: EventDetail;
+  finding: Finding | null;
 }
 
 /** Motivos de un 429 (Requirements 10.11, 10.12, 10.16 y 10.18). */

@@ -278,7 +278,7 @@
   - Prueba end-to-end: cada filtro, recargar conserva "Solo hallazgos" y olvida el emisor, y los contadores no cambian.
   - _Requirements: 5.2–5.6, 11.3, 12.5 (filtros)_
 
-- [ ] 15. Búsqueda en el servidor
+- [x] 15. Búsqueda en el servidor
   - `PUT /api/radar/session/[id]/search`:
     - valida de 3 a 100 caracteres;
     - busca como texto literal, sin distinguir mayúsculas y sin `RegExp`;
@@ -297,7 +297,7 @@
 
 ## Fase 5: detalle
 
-- [ ] 16. Detalle de un Evento
+- [x] 16. Detalle de un Evento
   - **Punycode (4.12, de la revisión de UI/UX del 2026-12-13):**
     - el servidor agrega `displayDomain` a cada maleza, con las etiquetas `xn--` traducidas con `domainToUnicode`;
     - en el flujo, una maleza con punycode muestra `displayDomain` neutralizado y la etiqueta "Usa letras de otro alfabeto", nunca la forma `xn--`;

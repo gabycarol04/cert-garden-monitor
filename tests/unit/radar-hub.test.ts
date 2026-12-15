@@ -350,3 +350,49 @@ describe('cert-radar Requirements 7.10, 4.2 y 12.9: malezas imitadoras por sesi�
     expect(hub.groupCount).toBe(0);
   });
 });
+
+describe('cert-radar Requirements 5.7, 12.8 y 12.13: búsqueda literal y privacidad (parte 3)', () => {
+  const matchesOf = (messages: RadarOutgoing[]) =>
+    messages.filter((m) => m.kind === 'event' && m.event === 'match').map((m) => (m as { data: { primaryDomain: string } }).data.primaryDomain);
+
+  it.each([
+    ['.*', ['raro.*.example'], ['cualquiera.example']],
+    ['(a+)+$', ['x(a+)+$.example'], ['aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example']],
+    ['[', ['a[b.example'], ['ab.example']],
+    ['\\', ['a\\b.example'], ['ab.example']],
+    ['paypa1.', ['paypa1.example'], ['paypa1-login.example', 'paypal.example']],
+  ])('Req 5.7 y 12.13: "%s" se busca como texto literal', (q, yes, no) => {
+    const { hub, source } = setup();
+    const session = hub.openSession('demo');
+    session.setSearch(q);
+    const c = collect(hub, session.id);
+    for (const d of [...yes, ...no]) source.handlers!.onEvent({ id: nextEventId(), receivedAt: new Date().toISOString(), domains: [d], domainsOmitted: 0, issuer: 'x', notBefore: null, notAfter: null, logName: null });
+    expect(matchesOf(c.messages)).toEqual(yes);
+    hub.shutdown();
+  });
+
+  it('Req 12.13: "(a+)+$" responde sin demora contra un dominio largo de letras a', () => {
+    const { hub, source } = setup();
+    const session = hub.openSession('demo');
+    session.setSearch('(a+)+$');
+    collect(hub, session.id);
+    const long = `${'a'.repeat(63)}.${'a'.repeat(63)}.${'a'.repeat(63)}.${'a'.repeat(57)}.example`;
+    const started = performance.now();
+    source.handlers!.onEvent({ id: nextEventId(), receivedAt: new Date().toISOString(), domains: Array.from({ length: 1000 }, () => long), domainsOmitted: 0, issuer: 'x', notBefore: null, notAfter: null, logName: null });
+    expect(performance.now() - started).toBeLessThan(50);
+    hub.shutdown();
+  });
+
+  it('Req 10.9 y 12.8: el texto de búsqueda no llega a los logs y desaparece al cerrar la sesión', () => {
+    const { hub, source, logs } = setup();
+    const session = hub.openSession('demo');
+    session.setSearch('busqueda-secreta');
+    collect(hub, session.id);
+    source.emit(3, 'busqueda-secreta.example');
+    vi.advanceTimersByTime(2000);
+    hub.closeSession(session.id);
+    expect(hub.getSession(session.id)).toBeUndefined();
+    expect(logs.join('\n')).not.toContain('busqueda-secreta');
+    hub.shutdown();
+  });
+});
