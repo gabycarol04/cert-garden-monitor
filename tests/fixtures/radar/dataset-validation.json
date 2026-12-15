@@ -37,8 +37,8 @@
       "signal": "a"
     },
     {
-      "domain": "paypai.example",
-      "brand": "paypal",
+      "domain": "instagrarn.example",
+      "brand": "instagram",
       "signal": "b"
     },
     {
@@ -129,8 +129,8 @@
   ],
   "legitimate": [
     {
-      "domain": "snapple.com",
-      "note": "contiene \"apple\" dentro de \"snapple\" (bebidas Snapple, de Keurig Dr Pepper). Comprobado el 2026-12-13 en https://rdap.org/domain/snapple.com: registrador Key-Systems GmbH, registrado el 1995-01-25."
+      "domain": "paypad.com",
+      "note": "a una letra de \"paypal\": la l final cambiada por d. Redirige al sitio de Paysign, Inc., empresa de tarjetas prepagadas y pagos, que no es PayPal. Comprobado el 2026-12-13 en https://rdap.org/domain/paypad.com: registrador DomainSpot LLC, registrado el 2002-03-26."
     },
     {
       "domain": "applegate.com",
@@ -145,8 +145,8 @@
       "note": "empieza con \"apple\" (redirige al sitio de la ciudad de Appleton, Wisconsin). Comprobado el 2026-12-13 en https://rdap.org/domain/appleton.org: registrador Network Solutions, LLC, registrado el 1996-04-19."
     },
     {
-      "domain": "applebees.com",
-      "note": "contiene \"apple\" (cadena de restaurantes Applebee's). Comprobado el 2026-12-13 en https://rdap.org/domain/applebees.com: registrador MarkMonitor Inc., registrado el 1995-07-20."
+      "domain": "apple-country.com",
+      "note": "\"apple\" como palabra separada por un guion, en un negocio legítimo (Apple Country Realty, inmobiliaria). Comprobado el 2026-12-13 en https://rdap.org/domain/apple-country.com: registrador GoDaddy.com, LLC, registrado el 1997-09-11."
     },
     {
       "domain": "appleone.com",
@@ -169,12 +169,12 @@
       "note": "a una letra de \"amazon\" (AMAZONE, fabricante alemán de maquinaria agrícola). Comprobado el 2026-12-13 en https://rdap.org/domain/amazone.net: registrador COREhub, S.R.L., registrado el 2003-07-02."
     },
     {
-      "domain": "amazonas.gov.br",
-      "note": "contiene \"amazon\" (gobierno del estado de Amazonas, Brasil). Comprobado el 2026-12-13 en https://rdap.org/domain/amazonas.gov.br: responde con el dominio (servicio de registro.br), pero no publica registrador ni fecha de registro."
+      "domain": "amazon-lodge.com",
+      "note": "\"amazon\" como palabra separada por un guion, en un sitio legítimo: corresponde a Piraña Park, un centro de rescate de fauna silvestre, que no es Amazon. Comprobado el 2026-12-13 en https://rdap.org/domain/amazon-lodge.com: registrador GoDaddy.com, LLC, registrado el 1999-10-23."
     },
     {
-      "domain": "amazonia.org",
-      "note": "contiene \"amazon\" (sitio sobre desarrollo sostenible de la Amazonía). Comprobado el 2026-12-13 en https://rdap.org/domain/amazonia.org: registrador Network Solutions, LLC, registrado el 1997-03-22."
+      "domain": "mapple.com",
+      "note": "termina con \"apple\" dentro de \"mapple\" (Mapple, editorial japonesa de mapas y guías de viaje; el sitio se titula 株式会社マップル). Comprobado el 2026-12-13 en https://rdap.org/domain/mapple.com: registrador GMO Internet Group, Inc. d/b/a Onamae.com, registrado el 1999-12-17."
     },
     {
       "domain": "googie.com",
