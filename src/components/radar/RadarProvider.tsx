@@ -5,8 +5,8 @@ import { addEmission, radarMyDomains } from '@/lib/client/radar-emissions';
 import { pushMatch, pushRow, shouldAnnounce, type FeedRow } from '@/lib/client/radar-feed';
 import { RADAR_FINDINGS_IN_BROWSER } from '@/lib/config/radar-limits';
 import { domainsStore } from '@/lib/storage/local-store';
-import { emissionsStore, thresholdStore, watchlistStore } from '@/lib/storage/radar-store';
-import type { Counters, Finding } from '@/types/radar';
+import { emissionsStore, radarModeStore, thresholdStore, watchlistStore } from '@/lib/storage/radar-store';
+import type { Counters, Finding, RadarMode, SourceStatus } from '@/types/radar';
 
 export type EmissionFinding = Extract<Finding, { kind: 'emission' }>;
 
@@ -31,6 +31,14 @@ interface RadarState {
   /** El último Hallazgo que se anuncia al lector de pantalla (Requirement 11.4). */
   announced: Finding | null;
   lastLiveEventAt: string | null;
+  /** El estado de la Fuente CT en vivo que informa el servidor, o null si todavía no informó (Requirements 1.5 y 2.4). */
+  sourceStatus: SourceStatus | null;
+  /** Cambia el modo de esta pestaña y lo recuerda en `cgm.radar.mode` (Requirements 2.8 y 2.9). */
+  setMode: (mode: RadarMode) => void;
+  /** Acepta el ofrecimiento de pasar al Modo demo porque la fuente no responde (Requirement 2.4). */
+  acceptDemoOffer: () => void;
+  /** Si el usuario pasó al Modo demo por ese ofrecimiento: así se le puede ofrecer volver (Requirement 2.7). */
+  awaitingLive: boolean;
   /** Se oculta el aviso de "hallazgos que no se recuperan" (Requirement 1.9). */
   dismissRecovered: () => void;
   /** La búsqueda que se envió al servidor, en minúsculas, o null (Requirement 5.1). */
@@ -59,22 +67,29 @@ export function RadarProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<SproutToast | null>(null);
   const [announced, setAnnounced] = useState<Finding | null>(null);
   const [lastLiveEventAt, setLastLiveEventAt] = useState<string | null>(null);
+  const [sourceStatus, setSourceStatus] = useState<SourceStatus | null>(null);
+  const [awaitingLive, setAwaitingLive] = useState(false);
   const [search, setSearchState] = useState<string | null>(null);
   const clientRef = useRef<RadarClient | null>(null);
   // La búsqueda también la lee el cliente al reconectar, fuera del ciclo de React.
   const searchRef = useRef<string | null>(null);
+  // El modo de esta pestaña. Al abrirla se lee lo guardado una sola vez; después, al reconectar, se
+  // manda el de esta pestaña, no lo que otra pestaña haya guardado mientras tanto (Requirement 2.8).
+  const modeRef = useRef<RadarMode | null>(null);
+  // El modo con que se dibujó el flujo: si cambia, las filas del modo anterior se quitan.
+  const shownModeRef = useRef<RadarMode | null>(null);
 
   useEffect(() => {
     let lastAnnouncedAt: number | null = null;
     const client = new RadarClient({
-      // Las flores protegidas y el umbral guardados (Requirements 6.6 y 7.3); el modo guardado llega en la tarea 19.
+      // Las flores protegidas, el umbral y el modo guardados (Requirements 2.9, 6.6 y 7.3).
       // Mi lista vacía hace que el servidor use la Lista de ejemplo (Requirement 8.1).
-      // Al reconectar, la sesión nueva lleva la búsqueda del momento (Requirement 1.9).
+      // Al reconectar, la sesión nueva lleva la búsqueda y el modo del momento (Requirements 1.9 y 2.8).
       body: () => ({
         watchlist: watchlistStore.get(),
         myDomains: radarMyDomains(domainsStore.get()),
         threshold: thresholdStore.get(),
-        savedMode: null,
+        savedMode: modeRef.current ?? radarModeStore.get(),
         search: searchRef.current,
       }),
       onConnection: setConnection,
@@ -111,9 +126,16 @@ export function RadarProvider({ children }: { children: ReactNode }) {
             setCounters(message.data);
             break;
           case 'ready':
-          case 'status':
+          case 'status': {
+            const { mode } = message.data;
+            // Al cambiar de modo, el flujo del modo anterior se quita: no se mezclan certificados reales con grabados.
+            if (shownModeRef.current !== null && shownModeRef.current !== mode) setRows([]);
+            shownModeRef.current = mode;
+            modeRef.current = mode;
             setLastLiveEventAt(message.data.lastLiveEventAt);
+            setSourceStatus(message.data.sourceStatus);
             break;
+          }
         }
       },
     });
@@ -168,6 +190,17 @@ export function RadarProvider({ children }: { children: ReactNode }) {
     setSearchState(next);
     clientRef.current?.setSearch(next);
   }, []);
+  const setMode = useCallback((mode: RadarMode) => {
+    // Se recuerda para la próxima vez que se abra el Radar (Requirement 2.9); las pestañas abiertas no se enteran (2.8).
+    radarModeStore.set(mode);
+    modeRef.current = mode;
+    if (mode === 'live') setAwaitingLive(false);
+    clientRef.current?.update({ mode });
+  }, []);
+  const acceptDemoOffer = useCallback(() => {
+    setAwaitingLive(true);
+    setMode('demo');
+  }, [setMode]);
   const fetchDetail = useCallback(
     (eventId: string): Promise<DetailResult> => clientRef.current?.fetchDetail(eventId) ?? Promise.resolve({ status: 'error' }),
     [],
@@ -184,6 +217,10 @@ export function RadarProvider({ children }: { children: ReactNode }) {
     dismissToast: () => setToast(null),
     announced,
     lastLiveEventAt,
+    sourceStatus,
+    setMode,
+    acceptDemoOffer,
+    awaitingLive,
     dismissRecovered: () => setConnection((c) => ({ ...c, recoveredFromLoss: false })),
     search,
     setSearch,

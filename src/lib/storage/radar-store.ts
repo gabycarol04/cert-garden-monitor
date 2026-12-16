@@ -3,12 +3,11 @@ import { RADAR_MAX_BRANDS, RADAR_MAX_OFFICIALS_PER_BRAND, RADAR_THRESHOLD_DEFAUL
 import { parseTarget } from '@/lib/domains/parse';
 import { INITIAL_WATCHLIST } from '@/lib/radar-shared/initial-watchlist';
 import { isValidThreshold } from '@/lib/radar-shared/threshold';
-import type { WatchlistEntry } from '@/types/radar';
+import type { RadarMode, WatchlistEntry } from '@/types/radar';
 import { createLocalStore } from './local-store';
 
 /**
  * Claves `cgm.radar.*` en localStorage (cert-radar, sección "Estado y almacenamiento" del diseño).
- * La clave del modo (`cgm.radar.mode`) se agrega con la Fuente CT en vivo (tarea 19).
  */
 
 /** Si el usuario ya cerró la explicación de la primera visita (Requirement 3.4). */
@@ -54,6 +53,16 @@ export const parseStoredThreshold = (raw: string): number => {
   return isValidThreshold(value) ? value : RADAR_THRESHOLD_DEFAULT;
 };
 export const thresholdStore = createLocalStore<number>('cgm.radar.threshold', RADAR_THRESHOLD_DEFAULT, parseStoredThreshold);
+
+/**
+ * El último modo elegido, "En vivo" o "Invernadero" (Requirement 2.9). Si no existe o no es válido, vale null:
+ * "sin elegir". Se lee solo al abrir una conexión, así que cambiarlo en una pestaña no cambia las demás (2.8).
+ */
+export const parseStoredMode = (raw: string): RadarMode | null => {
+  const value: unknown = JSON.parse(raw);
+  return value === 'live' || value === 'demo' ? value : null;
+};
+export const radarModeStore = createLocalStore<RadarMode | null>('cgm.radar.mode', null, parseStoredMode);
 
 /** Filtro "Solo hallazgos", que se conserva al recargar (Requirement 5.6). */
 export const onlyFindingsStore = createLocalStore<boolean>('cgm.radar.onlyFindings', false, (raw) => JSON.parse(raw) === true);

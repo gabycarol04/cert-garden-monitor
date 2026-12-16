@@ -108,6 +108,44 @@ npm run check -- --json github.com          # resultado en formato JSON
 
 Gracias a los códigos de salida, el comando sirve para automatizar revisiones en un pipeline de CI o en una tarea programada.
 
+## Ver certificados reales en el Radar
+
+Sin configurar nada, el Radar funciona en **Modo demo** ("Invernadero"): reproduce certificados grabados e inventados, y no necesita internet. Para ver los certificados que se emiten de verdad, el Radar se conecta a un servidor de [Certificate Transparency](https://certificate.transparency.dev/) compatible con CertStream. Lo más simple es levantar uno propio con [`certstream-server-go`](https://github.com/d-Rickyy-b/certstream-server-go).
+
+Según su propia documentación, en reposo usa cerca de 14,5 Mbit/s de red y unos 40 MB de memoria, porque descarga certificados sin parar. Apágalo cuando no lo uses.
+
+**1. Levantar `certstream-server-go` con Docker** (necesitas [Docker](https://docs.docker.com/get-docker/)). Desde la carpeta del proyecto:
+
+```powershell
+# Windows (PowerShell)
+docker run -d --name certstream -p 127.0.0.1:8080:8080 -v "${PWD}/docs/certstream-server.yaml:/app/config.yaml" 0rickyy0/certstream-server-go
+```
+
+```bash
+# macOS, Linux o WSL
+docker run -d --name certstream -p 127.0.0.1:8080:8080 -v "$(pwd)/docs/certstream-server.yaml:/app/config.yaml" 0rickyy0/certstream-server-go
+```
+
+- `-p 127.0.0.1:8080:8080` publica el puerto **solo en tu computadora**: nadie más en tu red puede conectarse.
+- [`docs/certstream-server.yaml`](docs/certstream-server.yaml) es una configuración mínima. Explica en comentarios por qué apaga la "recovery" (si no, descargaría todos los logs desde el principio) y por qué no limita las direcciones.
+- Para comprobar que está vivo: `docker logs certstream`. Para apagarlo: `docker stop certstream && docker rm certstream`.
+
+**2. Decirle al Radar dónde está.** Crea el archivo `.env.local` en la carpeta del proyecto (Git lo ignora) con esta línea:
+
+```
+CT_SOURCE_URL=ws://127.0.0.1:8080/
+```
+
+**3. Reiniciar la app** (`Ctrl+C` y `npm run dev` otra vez), porque la dirección se lee al arrancar. Abre `/radar`: el estado dice **En vivo**, y aparece un selector para cambiar entre "En vivo" e "Invernadero (modo demo)". El modo que elijas se recuerda en ese navegador.
+
+Qué conviene saber:
+
+- `CT_SOURCE_URL` es la dirección del servidor, con `ws://` o `wss://`. La del ejemplo (`/`) es el flujo reducido; no uses `/full-stream` ni `/domains-only`. Si la dirección no empieza con `ws://` o `wss://`, el Radar la ignora y funciona en Modo demo.
+- Si ejecutas la app dentro de WSL, levanta Docker también desde WSL (Docker Desktop con integración WSL), para que `127.0.0.1` sea la misma máquina.
+- Si el servidor no responde durante más de 30 segundos, el Radar te ofrece pasar al Invernadero, pero no cambia solo. Cuando vuelve, te ofrece regresar a "En vivo".
+- El Radar muestra como máximo 10 certificados normales por segundo en el flujo, aunque lleguen unos 250 por segundo. Las malezas y los brotes siempre se muestran todos.
+- Las pruebas automáticas nunca usan una Fuente CT real: ignoran `CT_SOURCE_URL` y usan el Modo demo.
+
 ## Cómo funciona
 
 ```mermaid
@@ -185,7 +223,7 @@ Next.js (App Router) · TypeScript · Tailwind CSS · Node.js `tls` · Vitest ·
 
 ## Roadmap
 
-- **Radar del jardín** (spec `cert-radar`): en construcción.
+- **Radar del jardín** (spec `cert-radar`): en construcción. Ya funciona en Modo demo y con una Fuente CT en vivo (ver [Ver certificados reales en el Radar](#ver-certificados-reales-en-el-radar)).
 - **Detectar más imitaciones en el Radar:** hoy la detección es conservadora. En la validación v2 encontró 17 de 25 imitaciones y no dio ninguna falsa alarma. La mejora prevista es ampliar la lista de palabras de engaño (por ejemplo `devoluciones`, `mensajes` y `recuperar`, entre otras) y medir el cambio con una validación v3 nueva, escrita sin conocer los pesos.
 
 ## Licencia

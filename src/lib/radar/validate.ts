@@ -72,12 +72,11 @@ export function parseSearchBody(raw: string): SearchParseResult {
 
 export type UpdateParseResult = { ok: true; body: UpdateSessionBody } | { ok: false; error: InvalidBody['error'] };
 
-const UPDATE_KEYS = new Set(['watchlist', 'myDomains', 'threshold']);
+const UPDATE_KEYS = new Set(['watchlist', 'myDomains', 'threshold', 'mode']);
 
 /**
  * Cuerpo de `PUT /api/radar/session/[id]` (Requirement 10.9): solo los campos que cambian, entre
- * `watchlist`, `myDomains` y `threshold`. El modo llega con la Fuente CT en vivo (tarea 19).
- * Cualquier otro campo, o un cuerpo sin campos, se rechaza. La Lista de vigilancia se normaliza
+ * `watchlist`, `myDomains`, `threshold` y `mode` (Requirements 2.8 y 10.9). Cualquier otro campo, o un cuerpo sin campos, se rechaza. La Lista de vigilancia se normaliza
  * después en `api.ts`, igual que al crear la sesión.
  */
 export function parseUpdateSessionBody(raw: string): UpdateParseResult {
@@ -105,6 +104,10 @@ export function parseUpdateSessionBody(raw: string): UpdateParseResult {
   if ('threshold' in v) {
     if (!isValidThreshold(v.threshold)) return { ok: false, error: 'invalid_threshold' };
     body.threshold = v.threshold;
+  }
+  if ('mode' in v) {
+    if (v.mode !== 'live' && v.mode !== 'demo') return { ok: false, error: 'invalid_body' };
+    body.mode = v.mode;
   }
   return { ok: true, body };
 }

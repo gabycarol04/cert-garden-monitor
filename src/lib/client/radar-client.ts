@@ -236,6 +236,8 @@ export class RadarClient {
       this.lost = false;
       this.setInfo({ state: 'open', mode: message.data.mode, liveAvailable: message.data.liveAvailable, recoveredFromLoss: recovered });
     }
+    // El servidor avisa el modo de esta sesión en cada `status`; cambia con `PUT { mode }` (Requirement 2.8).
+    if (message.event === 'status' && message.data.mode !== this.info.mode) this.setInfo({ mode: message.data.mode });
     if (message.event === 'counters') this.maybePing();
     this.options.onMessage(message);
   }

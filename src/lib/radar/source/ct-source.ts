@@ -21,6 +21,26 @@ export interface CtSource {
   stop(): void;
 }
 
+/**
+ * La Fuente CT que pide el entorno (Requirements 1.2 y 2.6). `CT_SOURCE_URL` es opcional:
+ * - vacía o ausente: no hay Fuente CT y el Radar funciona solo en Modo demo;
+ * - una dirección `ws://` o `wss://` válida: hay Fuente CT en vivo;
+ * - cualquier otra cosa: se ignora, como si no estuviera, y el servidor lo anota en el log.
+ */
+export type CtSourceConfig = { kind: 'none' } | { kind: 'invalid' } | { kind: 'configured'; url: string };
+
+export function readCtSourceConfig(env: Readonly<Record<string, string | undefined>>): CtSourceConfig {
+  const raw = env.CT_SOURCE_URL?.trim();
+  if (!raw) return { kind: 'none' };
+  try {
+    const url = new URL(raw);
+    if ((url.protocol === 'ws:' || url.protocol === 'wss:') && url.hostname !== '') return { kind: 'configured', url: url.toString() };
+  } catch {
+    // No es una dirección.
+  }
+  return { kind: 'invalid' };
+}
+
 // Identificadores de Evento: únicos en el proceso y cortos, para pedir el detalle (Requirement 9.1).
 // No son secretos: el detalle solo se entrega a una sesión con su cookie (tarea 16).
 const ID_PREFIX = randomBytes(3).toString('hex');

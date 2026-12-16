@@ -1,0 +1,28 @@
+# Configuración mínima de certstream-server-go para el Radar de Cert Garden Monitor.
+#
+# Se usa con Docker (ver el README, sección "Ver certificados reales en el Radar"). Basada en la
+# configuración de ejemplo del proyecto https://github.com/d-Rickyy-b/certstream-server-go
+#
+# Qué cambia respecto al ejemplo del proyecto:
+# - No limita quién puede conectarse (sin "whitelist"). Dentro de Docker, el programa ve las
+#   conexiones como si vinieran de la red de Docker y no de 127.0.0.1, así que la lista del ejemplo
+#   las rechazaría. La seguridad la da el comando de Docker del README, que publica el puerto solo
+#   en tu computadora (127.0.0.1).
+# - Apaga las métricas de Prometheus y no usa Kafka, que el Radar no necesita.
+# - Apaga la "recovery". Con ella encendida y sin un archivo de índices, el programa empieza desde el
+#   primer certificado de cada log y descarga una cantidad enorme de datos.
+
+webserver:
+  listen_addr: "0.0.0.0"
+  listen_port: 8080
+  # "/" es el flujo reducido (sin los bytes del certificado), el que usa el Radar.
+  full_url: "/full-stream"
+  lite_url: "/"
+  domains_only_url: "/domains-only"
+
+prometheus:
+  enabled: false
+
+general:
+  recovery:
+    enabled: false

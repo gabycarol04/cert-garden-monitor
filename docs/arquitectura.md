@@ -31,7 +31,7 @@ flowchart LR
 - **API:** recibe la lista de dominios, revisa cada uno y devuelve los resultados.
 - **Comando de terminal:** hace lo mismo que la API, pero desde la terminal.
 - **localStorage:** el lugar del navegador donde se guardan la lista y las preferencias.
-- No hay base de datos ni servicios externos. Lo único que se consulta afuera es el certificado de cada dominio.
+- No hay base de datos ni servicios externos obligatorios. Lo único que se consulta afuera es el certificado de cada dominio. El Radar puede, si se configura `CT_SOURCE_URL`, recibir certificados de un servidor CertStream (ver la sección "Radar").
 
 ## Interfaz web
 
@@ -88,7 +88,7 @@ flowchart TD
   - **`GuideView`:** la explicación de los estados y un jardín de muestra con datos simulados (`lib/client/sample-garden.ts`).
   - **`RadarView`** (`/radar`, spec `cert-radar`): el Invernadero. `RadarProvider` solo existe mientras la vista está abierta, así que la conexión con el servidor se abre al entrar y se cierra al salir o al cerrar la pestaña.
     - **`radar-client.ts`:** crea la sesión, abre el stream, manda el ping cada 20 segundos (lo disparan los contadores que llegan cada segundo, con un temporizador de respaldo), reconecta con 1, 2, 4, 8, 16 y luego 30 segundos, y al salir manda el `DELETE` con `keepalive`.
-    - **De arriba hacia abajo:** la franja de semillas (`SeedStrip`, decorativa y quieta con movimiento reducido; ámbar para malezas y celeste para brotes), el aviso de uso responsable (gris con borde ámbar), el aviso del Modo demo, la explicación de la primera visita (se recuerda en `cgm.radar.introDismissed`), el estado de la conexión (`ConnectionStatus`), los contadores (`RadarCounters`), los filtros (`RadarFilters`), el flujo (`EventFeed`) y el historial de brotes (`SproutHistory`).
+    - **De arriba hacia abajo:** la franja de semillas (`SeedStrip`, decorativa y quieta con movimiento reducido; ámbar para malezas y celeste para brotes), el aviso de uso responsable (gris con borde ámbar), el aviso del Modo demo, la explicación de la primera visita (se recuerda en `cgm.radar.introDismissed`), el estado de la conexión (`ConnectionStatus`, con el selector de modo si hay Fuente CT, y `SourceOffer`, con los ofrecimientos de pasar al Invernadero o volver a "En vivo"), los contadores (`RadarCounters`), los filtros (`RadarFilters`), el flujo (`EventFeed`) y el historial de brotes (`SproutHistory`).
     - **Mi lista en el Radar:** `RadarProvider` envía Mi lista (`cgm.domains`, solo los dominios válidos y como máximo 50, con `radarMyDomains` de `lib/client/radar-emissions.ts`) al crear la sesión. Si cambia, también desde otra pestaña, la reenvía con `PUT /api/radar/session/<id>`. Con Mi lista vacía, el servidor usa la Lista de ejemplo.
     - **Brotes en tu terreno:** cada brote se suma al contador, se guarda en `cgm.radar.emissions` (las últimas 50, con `addEmission`) y abre una sola notificación (`EmissionToast`, abajo a la derecha, lejos del menú); si llega otro con la notificación visible, se agrupa en "N brotes nuevos en tu terreno". `SproutHistory` muestra los guardados, también de visitas anteriores, con "Esperada" y "Marcar todas como revisadas".
     - **`ProtectedFlowersPanel`:** "Flores protegidas", debajo de los contadores. Al abrirlo carga `tldts` con `import()` (así no pesa en el resto de la vista) y permite agregar, editar y quitar marcas con sus Dominios oficiales, y mover el Umbral de sospecha (50 a 95, de 5 en 5). La lógica está en `lib/client/radar-flowers.ts`. Al agregar una marca, sugiere como oficiales los dominios de Mi lista que la contienen, y solo los marca si el usuario confirma. Todo se guarda en `cgm.radar.watchlist` y `cgm.radar.threshold`; `RadarProvider` lo envía al crear la sesión y lo reenvía con un `PUT` cuando cambia, también desde otra pestaña. Con la lista vacía, `RadarCounters` avisa "No tienes flores protegidas" y ofrece "Restaurar lista inicial".
@@ -178,7 +178,7 @@ El Radar (spec `cert-radar`) se construye por tareas. Por ahora existen sus piez
 ```mermaid
 flowchart LR
   RL["lib/config/radar-limits.ts<br/>límites fijos + readRadarEnvLimits(env)"]
-  ENV[("Variables opcionales<br/>RADAR_MAX_SESSIONS, RADAR_MAX_GROUPS,<br/>RADAR_SESSIONS_PER_IP_PER_MIN, RADAR_DEMO_RATE")]
+  ENV[("Variables opcionales<br/>CT_SOURCE_URL, RADAR_MAX_SESSIONS, RADAR_MAX_GROUPS,<br/>RADAR_SESSIONS_PER_IP_PER_MIN, RADAR_DEMO_RATE")]
   T["types/radar.ts<br/>Eventos, Hallazgos, contadores,<br/>mensajes del stream y peticiones"]
   ENV -. "solo el servidor las lee" .-> RL
   RL --> F["(tareas siguientes)<br/>servidor e interfaz del Radar"]
@@ -246,15 +246,23 @@ flowchart LR
     F[("data/radar/demo-events.jsonl")] -->|"se lee una vez"| DS["DemoSource<br/>20 Eventos/s en tandas de 50 ms,<br/>vuelve a empezar al terminar"]
     DS -->|"Evento"| HUB["RadarHub (uno por proceso)"]
     DS -->|"línea inválida"| HUB
+    CS["CertStreamSource (con ws)<br/>solo si hay CT_SOURCE_URL"] -->|"Evento"| HUB
+    CS -->|"estado: live, reconnecting,<br/>unavailable"| HUB
+    CSS(("Servidor CertStream<br/>certstream-server-go, opcional")) -->|"certificate_update"| CS
     HUB --> ST[("Últimos 1.000 Eventos")]
     HUB --> CW[("Contadores: 60 s y total")]
-    HUB -->|"muestra ≤ 10/s<br/>contadores cada 1 s<br/>latido cada 15 s"| S1["Sesión 1"]
-    HUB --> S2["Sesión 2"]
+    HUB -->|"muestra ≤ 10/s<br/>contadores cada 1 s<br/>latido cada 15 s<br/>status cuando cambia la fuente"| S1["Sesión 1 (en vivo)"]
+    HUB --> S2["Sesión 2 (Modo demo)"]
     HUB -. "solo cifras" .-> LOG["log.ts"]
   ```
 
   - `lib/radar/source/ct-source.ts` define qué es una fuente de certificados. `demo-source.ts` es la del Modo demo: lee el archivo una sola vez, emite los certificados al ritmo configurado con la hora real del servidor y cuenta como descartadas las líneas inválidas.
-  - `lib/radar/hub.ts` (`RadarHub`) arranca la fuente con la primera sesión y la detiene con la última. Guarda en memoria los últimos 1.000 certificados y los contadores, y manda a cada sesión como máximo 10 certificados por segundo, los contadores cada segundo y un latido cada 15 segundos.
+  - `lib/radar/hub.ts` (`RadarHub`) arranca cada fuente con la primera sesión que la usa y la detiene con la última. Guarda en memoria los últimos 1.000 certificados y los contadores, y manda a cada sesión como máximo 10 certificados por segundo, los contadores cada segundo y un latido cada 15 segundos.
+  - **Cada sesión tiene su propio modo**, "En vivo" o "Invernadero" (Modo demo). Recibe solo los certificados de su fuente, y cambiar de modo (`PUT /session/<id>` con `mode`) no afecta a las demás sesiones ni a otras pestañas. Los contadores de la sesión no se reinician al cambiar.
+  - **`lib/radar/source/certstream-source.ts` (`CertStreamSource`)** es la fuente en vivo. Se conecta con `ws` a la dirección de `CT_SOURCE_URL`, que es opcional y se lee una sola vez al arrancar el servidor (`readCtSourceConfig`). Es el único archivo del Radar que abre una conexión de red, y solo hacia esa dirección: nunca a los dominios de los certificados. Lee los mensajes `certificate_update` (dominios, emisor, fechas y log de origen), ignora los latidos y cuenta como descartado lo que no puede leer. Manda un ping cada 30 segundos, reintenta a los 1, 2, 4, 8, 16 y luego cada 30 segundos, y trata 60 segundos sin mensajes como conexión perdida.
+  - **Estado de la fuente en vivo:** `live`, `reconnecting` o `unavailable` (más de 30 segundos sin conectar). `RadarHub` lo reparte a todas las sesiones en un mensaje `status`, junto con la hora del último certificado real, también a las de Modo demo. La interfaz usa `unavailable` para ofrecer pasar al Invernadero, y `live` para ofrecer volver a "En vivo"; nunca cambia el modo sola.
+  - **Cierre de la fuente en vivo:** cuando no queda ninguna sesión en vivo, `RadarHub` espera 30 segundos antes de cerrar la conexión, por si alguien vuelve a abrir el Radar. Una sesión que pasó al Modo demo porque la fuente no respondía sigue pendiente de ella, para poder avisarle cuando vuelva.
+  - `lib/radar/source/create-source.ts` crea la fuente de cada tipo. Sin `CT_SOURCE_URL` válida no existe la fuente en vivo, y todas las sesiones son de Modo demo.
   - `lib/radar/session.ts` guarda el estado de cada sesión. Al cerrarse, se borra entera.
   - `lib/radar/log.ts` es el único logger del Radar: solo acepta nombres de eventos fijos y cifras.
 - **Archivo del Modo demo:** `npm run radar:demo-data` ejecuta `scripts/generate-demo-events.ts`, que usa `lib/radar/demo/generate.ts` para escribir `data/radar/demo-events.jsonl`.
@@ -269,6 +277,7 @@ flowchart LR
 
   Cada línea es un certificado en JSON: sus dominios, el emisor, las fechas de validez y el log de origen. La hora de recepción no va en el archivo, porque el Modo demo usará la hora real. El archivo trae 1.000 certificados legítimos inventados, 68 imitaciones en `.example` o `.test`, que cubren las 6 señales de sospecha: 12 por cada señal de la (a) a la (d), 10 con la marca contenida sola y 10 con estructura anómala, emisiones para `github.com` y `wikipedia.org`, certificados con 1.000 dominios o más, dominios con HTML y 6 líneas con formato inválido. Siempre sale igual, y una prueba comprueba que el archivo guardado está al día.
 - **Conjuntos de prueba de la detección (`tests/fixtures/radar/`):** `dataset-tuning.json` es el conjunto con el que se eligieron los pesos (60 imitaciones y 55 legítimos). `dataset-validation-v2.json` es el conjunto de validación vigente: lo completa la dueña del proyecto siguiendo `VALIDACION.md`. `dataset-validation.json` (la v1) quedó contaminado por los cambios del 2026-12-13 y se guarda solo como registro, sin probarse. `scripts/radar-validation.ts` (`npm run radar:validation-check` y `npm run radar:validation-hash -- --reason "<motivo>"`) revisa el formato de la v2 sin calcular puntajes, rechaza los dominios que ya están en el ajuste o en la v1, y guarda su huella en `dataset-validation-v2.sha256`. Son herramientas de desarrollo: no forman parte de la app.
+- **Servidor CertStream opcional:** el proyecto no lo trae. En el README se explica cómo levantar uno propio con Docker (`certstream-server-go`, con la configuración mínima de `docs/certstream-server.yaml`) y cómo apuntar `CT_SOURCE_URL` a él, por ejemplo en `.env.local`.
 - **Pruebas sin la Fuente CT real:** Vitest y Playwright arrancan con `CT_SOURCE_URL` vacía. Playwright, además, sube el cupo de conexiones por IP, porque abre el Radar muchas veces por minuto.
 
 ## Comando de terminal
@@ -348,6 +357,7 @@ Todo se guarda en `localStorage` (`lib/storage/local-store.ts` y `radar-store.ts
 | `cgm.radar.introDismissed` | Si ya se cerró la explicación de la primera visita del Radar |
 | `cgm.radar.emissions` | Los últimos 50 brotes en tu terreno, cada uno con "revisado" y "Esperada" |
 | `cgm.radar.onlyFindings` | Si el filtro "Solo hallazgos" del Radar está activo |
+| `cgm.radar.mode` | El último modo elegido, `live` o `demo`. Se lee una sola vez al abrir el Radar, así que cambiarlo en una pestaña no cambia las demás. Sin Fuente CT el Radar empieza en Modo demo, pero lo guardado no se borra |
 | `cgm.radar.watchlist` | Las flores protegidas: hasta 50 marcas, cada una con hasta 20 Dominios oficiales. Si no existe o está dañada, se usa la Lista de vigilancia inicial |
 | `cgm.radar.threshold` | El Umbral de sospecha, de 50 a 95 de 5 en 5; si el valor no es válido, 70 |
 
@@ -355,4 +365,4 @@ Los resultados de las revisiones no se guardan: viven en memoria mientras la pes
 
 ---
 
-Última actualización: 2026-12-13 — Radar, tareas 17 y 18: panel "Flores protegidas" (`ProtectedFlowersPanel`, `cgm.radar.watchlist` y `cgm.radar.threshold`, `PUT` de la lista y del umbral) y exportación de hallazgos en CSV (`radar-csv.ts`)
+Última actualización: 2026-12-13 — Radar, tarea 19: fuente CT en vivo (`CertStreamSource`, `CT_SOURCE_URL`, servidor CertStream opcional), modo por sesión (`PUT` con `mode`, mensaje `status` con el modo y el estado de la fuente), selector de modo (`cgm.radar.mode`) y ofrecimientos

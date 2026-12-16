@@ -91,3 +91,35 @@ export function RecoveredNotice() {
     </p>
   );
 }
+
+/**
+ * Ofrecimientos sobre la Fuente CT en vivo (cert-radar, Requirements 2.4 y 2.7). Nunca cambian el modo
+ * solos: solo ofrecen. Si la fuente no responde desde hace más de 30 segundos, ofrece pasar al Modo
+ * demo; si el usuario pasó por ese ofrecimiento y la fuente vuelve, ofrece volver a "En vivo".
+ */
+export function SourceOffer() {
+  const { t } = useI18n();
+  const { connection, sourceStatus, awaitingLive, acceptDemoOffer, setMode } = useRadar();
+  const o = t.radar.offers;
+  if (connection.state !== 'open' || !connection.liveAvailable) return null;
+  const offer =
+    connection.mode === 'live' && sourceStatus?.state === 'unavailable'
+      ? { text: o.unavailable, label: o.toDemo, action: acceptDemoOffer, id: 'to-demo' }
+      : connection.mode === 'demo' && awaitingLive && sourceStatus?.state === 'live'
+        ? { text: o.returned, label: o.toLive, action: () => setMode('live'), id: 'to-live' }
+        : null;
+  if (!offer) return null;
+  return (
+    <div role="status" data-testid={`source-offer-${offer.id}`} className={`${box} flex flex-wrap items-center gap-3 border-stone-300 bg-stone-100 dark:border-stone-700 dark:bg-stone-800`}>
+      <Info className="size-5 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 flex-1">{offer.text}</span>
+      <button
+        type="button"
+        onClick={offer.action}
+        className="inline-flex min-h-11 items-center rounded-lg bg-emerald-700 px-4 font-medium text-white hover:bg-emerald-800"
+      >
+        {offer.label}
+      </button>
+    </div>
+  );
+}

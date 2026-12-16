@@ -68,7 +68,7 @@ export async function handleCreateSession(request: Request, hub: RadarHub): Prom
 
 /**
  * `PUT /api/radar/session/[id]`: el navegador vuelve a enviar lo que cambió: la Lista de vigilancia,
- * Mi lista o el umbral (Requirements 6.7, 7.3 y 10.9). Se valida con las mismas reglas que al crear la
+ * Mi lista, el umbral o el modo (Requirements 2.8, 6.7, 7.3 y 10.9). Se valida con las mismas reglas que al crear la
  * sesión (10.10). Si algo no es válido, la sesión sigue con lo anterior.
  */
 export async function handleUpdateSession(request: Request, sessionId: string, hub: RadarHub): Promise<Response> {
@@ -78,13 +78,16 @@ export async function handleUpdateSession(request: Request, sessionId: string, h
   if (raw === null) return json({ error: 'invalid_body' } satisfies InvalidBody, 413);
   const parsed = parseUpdateSessionBody(raw);
   if (!parsed.ok) return json({ error: parsed.error } satisfies InvalidBody, 400);
-  const { watchlist, myDomains, threshold } = parsed.body;
+  const { watchlist, myDomains, threshold, mode } = parsed.body;
+  // Sin Fuente CT no existe el modo en vivo (Requirement 2.6).
+  if (mode === 'live' && !hub.liveAvailable) return json({ error: 'invalid_body' } satisfies InvalidBody, 400);
   // Primero se valida todo; si algo no es válido, la sesión no cambia nada.
   const normalized = watchlist ? validateWatchlist(watchlist) : null;
   if (normalized && !normalized.ok) return json({ error: 'invalid_watchlist' } satisfies InvalidBody, 400);
   if (normalized?.ok) hub.updateWatchlist(session.id, normalized.watchlist);
   if (myDomains) hub.updateMyDomains(session.id, myDomains);
   if (threshold !== undefined) hub.updateThreshold(session.id, threshold);
+  if (mode !== undefined) hub.updateMode(session.id, mode);
   return new Response(null, { status: 204, headers: NO_STORE });
 }
 

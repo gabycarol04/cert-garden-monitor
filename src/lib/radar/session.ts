@@ -8,6 +8,7 @@ import {
 } from '@/lib/config/radar-limits';
 import type { Finding, RadarEvent, RadarMode, RadarSseEventName, RadarSseMessages, WatchlistEntry } from '@/types/radar';
 import { watchedHosts } from './detect/emission';
+import type { SourceKind } from './source/ct-source';
 
 /** Lo que una sesión usa para detectar (Requirement 10.9). Solo vive en memoria, dentro de la sesión. */
 export interface SessionConfig {
@@ -52,6 +53,13 @@ export class RadarSession {
   groupKey: string | null = null;
   /** Los últimos 500 Hallazgos de esta sesión (Requirement 10.6). */
   private readonly findings = new Map<string, StoredFinding>();
+  /** Fuentes a las que está suscrita en el `RadarHub`; lo maneja el hub. */
+  readonly subscribed = new Set<SourceKind>();
+  /** Si, estando en Modo demo, sigue pendiente de la fuente en vivo para ofrecer volver (Requirement 2.7). */
+  watchesLive = false;
+  /** Lo contado en el modo anterior cuando la sesión cambia de modo: los contadores no se reinician. */
+  carriedTotal = 0;
+  carriedCapacityDropped = 0;
   /** Hosts vigilados para las Emisiones inesperadas: Mi lista o la Lista de ejemplo, sin puerto (Requirement 8.1). */
   watched: ReadonlySet<string>;
   /**
@@ -67,12 +75,13 @@ export class RadarSession {
 
   constructor(
     readonly id: string,
-    readonly mode: RadarMode,
+    /** El modo de esta sesión; solo el `RadarHub` lo cambia, con `updateMode` (Requirement 2.8). */
+    public mode: RadarMode,
     /** Secreto de la cookie; solo vive aquí, en memoria (sección "Cookie de sesión"). */
     readonly secret: string,
-    /** Totales de la fuente al abrir la sesión, para contar desde ese momento (Requirement 4.6). */
-    readonly totalAtOpen: number,
-    readonly capacityDroppedAtOpen: number,
+    /** Totales de la fuente al abrir la sesión (o al cambiar de modo), para contar desde ese momento (Requirement 4.6). */
+    public totalAtOpen: number,
+    public capacityDroppedAtOpen: number,
     readonly config: SessionConfig = { watchlist: [], threshold: RADAR_THRESHOLD_DEFAULT, myDomains: [] },
   ) {
     this.watched = watchedHosts(config.myDomains);

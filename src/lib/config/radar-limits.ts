@@ -67,6 +67,10 @@ export const RADAR_SOURCE_UNAVAILABLE_MS = 30_000;
 export const RADAR_SOURCE_IDLE_CLOSE_MS = 30_000;
 /** Ping del cliente WebSocket hacia certstream-server-go. */
 export const RADAR_SOURCE_PING_MS = 30_000;
+/** Tiempo máximo para completar el saludo de WebSocket con la fuente; si no, cuenta como intento fallido. */
+export const RADAR_SOURCE_HANDSHAKE_MS = 15_000;
+/** Tamaño máximo de un mensaje de la fuente (2 MiB). Un certificado con 1.000 dominios ocupa unos 100 KB. */
+export const RADAR_SOURCE_MAX_MESSAGE_BYTES = 2 * 1024 * 1024;
 /** El Modo demo agrupa los Eventos en tandas cada tantos milisegundos. */
 export const RADAR_DEMO_BATCH_MS = 50;
 

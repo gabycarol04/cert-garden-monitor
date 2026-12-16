@@ -4,10 +4,11 @@ import {
   RADAR_COUNTER_WINDOW_S,
   RADAR_HEARTBEAT_MS,
   RADAR_SERVER_EVENTS,
+  RADAR_SOURCE_IDLE_CLOSE_MS,
   RADAR_STREAM_ATTACH_MS,
   readRadarEnvLimits,
 } from '@/lib/config/radar-limits';
-import type { Counters, EventSummary, Finding, RadarEvent, RadarMode, WatchlistEntry } from '@/types/radar';
+import type { Counters, EventSummary, Finding, RadarEvent, RadarMode, SourceStatus, StatusMessage, WatchlistEntry } from '@/types/radar';
 import { toDisplayDomain } from './detect/display';
 import { findEmission } from './detect/emission';
 import { prepareEvent, type PreparedDomain } from './detect/prepare';
@@ -15,8 +16,9 @@ import { bestSuspicion, compileWatchlist, isSuspicious, type CompiledBrand, type
 import { createRadarLogger, type RadarLogger } from './log';
 import { secretsMatch } from './session-cookie';
 import { RadarSession, type RadarSink, type SessionConfig } from './session';
-import type { CtSource, SourceKind } from './source/ct-source';
-import { DemoSource, loadDemoLines } from './source/demo-source';
+import { createSource } from './source/create-source';
+import { readCtSourceConfig, type CtSource, type SourceKind } from './source/ct-source';
+import { loadDemoLines } from './source/demo-source';
 
 /** Cuenta Eventos por segundo en una ventana circular de 60 casilleros (Requirement 4.6). */
 class CounterWindow {
@@ -78,6 +80,7 @@ export function summarize(event: RadarEvent): EventSummary {
 }
 
 const sourceKindOf = (mode: RadarMode): SourceKind => (mode === 'live' ? 'certstream' : 'demo');
+const modeOfKind = (kind: SourceKind): RadarMode => (kind === 'certstream' ? 'live' : 'demo');
 
 export interface RadarHubDeps {
   /** Reloj (tech.md regla 7). */
@@ -90,9 +93,12 @@ export interface RadarHubDeps {
 }
 
 /**
- * `RadarHub` (cert-radar, Requirements 1.3, 1.8, 4.2, 4.6, 10.6, 10.7 y 10.9): una sola instancia
- * por proceso. Guarda las sesiones, arranca y detiene una sola instancia de cada fuente, y reparte
- * a cada sesión su muestra, los contadores y el latido.
+ * `RadarHub` (cert-radar, Requirements 1.3, 1.5, 1.8, 2.4, 2.7 a 2.9, 4.2, 4.6, 10.6, 10.7 y 10.9): una
+ * sola instancia por proceso. Guarda las sesiones, arranca y detiene una sola instancia de cada
+ * fuente, y reparte a cada sesión su muestra, los contadores y el latido.
+ *
+ * Cada sesión tiene su propio modo: `live` o `demo`. Una sesión en Modo demo puede seguir
+ * pendiente de la fuente en vivo (`watchesLive`) para poder ofrecerle volver cuando regrese (2.7).
  */
 export class RadarHub {
   private readonly sessions = new Map<string, RadarSession>();
@@ -102,6 +108,12 @@ export class RadarHub {
   private readonly events = new EventStore(RADAR_SERVER_EVENTS);
   private readonly groups = new Map<string, { brands: CompiledBrand[]; sessions: Set<string> }>();
   private timers: ReturnType<typeof setInterval>[] = [];
+  /** Último estado de la Fuente CT en vivo; null si no está arrancada (Requirement 1.5). */
+  private liveStatus: SourceStatus | null = null;
+  /** Hora del último Evento real; se conserva aunque la fuente se detenga (Requirement 1.5). */
+  private lastLiveEventAt: string | null = null;
+  /** Esperas de 30 s antes de cerrar la Fuente CT en vivo sin sesiones (Requirement 1.3). */
+  private readonly idleTimers = new Map<SourceKind, ReturnType<typeof setTimeout>>();
 
   constructor(private readonly deps: RadarHubDeps) {}
 
@@ -123,7 +135,7 @@ export class RadarHub {
     session.attachTimer = setTimeout(() => {
       if (!session.everAttached) this.closeSession(session.id);
     }, RADAR_STREAM_ATTACH_MS);
-    this.subscribe(kind, session.id);
+    this.syncSubscriptions(session);
     this.startTimers();
     this.deps.log('radar_session_opened', { sessions: this.sessions.size });
     return session;
@@ -146,7 +158,7 @@ export class RadarHub {
     session.attach(sink, onEnd);
     if (session.attachTimer) clearTimeout(session.attachTimer);
     session.attachTimer = null;
-    session.send('ready', { mode: session.mode, liveAvailable: this.deps.liveAvailable, sourceStatus: null, lastLiveEventAt: null });
+    session.send('ready', { mode: session.mode, liveAvailable: this.deps.liveAvailable, sourceStatus: this.liveStatus, lastLiveEventAt: this.lastLiveEventAt });
     return true;
   }
 
@@ -157,7 +169,8 @@ export class RadarHub {
     this.sessions.delete(sessionId);
     this.leaveGroup(session);
     session.end();
-    this.unsubscribe(sourceKindOf(session.mode), sessionId);
+    for (const kind of session.subscribed) this.unsubscribe(kind, sessionId);
+    session.subscribed.clear();
     if (this.sessions.size === 0) this.stopTimers();
     this.deps.log('radar_session_closed', { sessions: this.sessions.size });
   }
@@ -173,9 +186,9 @@ export class RadarHub {
     const now = this.deps.now();
     return {
       eventsLast60s: window.lastWindow(now),
-      totalSinceOpen: window.total - session.totalAtOpen,
+      totalSinceOpen: session.carriedTotal + window.total - session.totalAtOpen,
       discarded: window.discarded,
-      capacityDroppedSinceOpen: window.capacityDropped - session.capacityDroppedAtOpen,
+      capacityDroppedSinceOpen: session.carriedCapacityDropped + window.capacityDropped - session.capacityDroppedAtOpen,
       matchesLastMinute: session.matchesLastMinute(now),
     };
   }
@@ -188,6 +201,9 @@ export class RadarHub {
   /** Cierra todo. Lo usan las pruebas. */
   shutdown(): void {
     for (const id of [...this.sessions.keys()]) this.closeSession(id);
+    for (const timer of this.idleTimers.values()) clearTimeout(timer);
+    this.idleTimers.clear();
+    for (const kind of [...this.channels.keys()]) this.stopChannel(kind);
   }
 
   private countersOf(kind: SourceKind): CounterWindow {
@@ -199,7 +215,35 @@ export class RadarHub {
     return window;
   }
 
+  /** Las fuentes que una sesión necesita: la de su modo y, si sigue pendiente de ella, la fuente en vivo. */
+  private wantedKinds(session: RadarSession): Set<SourceKind> {
+    const kinds = new Set<SourceKind>([sourceKindOf(session.mode)]);
+    if (session.watchesLive && this.deps.liveAvailable) kinds.add('certstream');
+    return kinds;
+  }
+
+  /** Suscribe la sesión a las fuentes que necesita y la desuscribe de las demás. */
+  private syncSubscriptions(session: RadarSession): void {
+    const wanted = this.wantedKinds(session);
+    for (const kind of [...session.subscribed]) {
+      if (wanted.has(kind)) continue;
+      session.subscribed.delete(kind);
+      this.unsubscribe(kind, session.id);
+    }
+    for (const kind of wanted) {
+      if (session.subscribed.has(kind)) continue;
+      session.subscribed.add(kind);
+      this.subscribe(kind, session.id);
+    }
+  }
+
   private subscribe(kind: SourceKind, sessionId: string): void {
+    // Si la Fuente CT estaba esperando para cerrarse, vuelve a tener quien la use (Requirement 1.3).
+    const idle = this.idleTimers.get(kind);
+    if (idle) {
+      clearTimeout(idle);
+      this.idleTimers.delete(kind);
+    }
     const existing = this.channels.get(kind);
     if (existing) {
       existing.sessions.add(sessionId);
@@ -209,10 +253,8 @@ export class RadarHub {
     this.channels.set(kind, channel);
     const counters = this.countersOf(kind);
     channel.source.start({
-      onEvent: (event) => this.onEvent(channel.sessions, counters, event),
-      onStatus: () => {
-        // Los estados de la Fuente CT en vivo llegan en la tarea 19.
-      },
+      onEvent: (event) => this.onEvent(kind, channel.sessions, counters, event),
+      onStatus: (status) => this.onSourceStatus(kind, status),
       onDiscard: () => {
         counters.discarded += 1;
       },
@@ -225,13 +267,53 @@ export class RadarHub {
     if (!channel) return;
     channel.sessions.delete(sessionId);
     if (channel.sessions.size > 0) return;
-    // Sin sesiones, la fuente se detiene. El Modo demo se detiene en el acto; la espera de 30 s
-    // antes de cerrar la Fuente CT en vivo (Requirement 1.3) llega con su adaptador, en la tarea 19.
+    // Sin sesiones, el Modo demo se detiene en el acto. La Fuente CT en vivo espera 30 s antes de
+    // cerrarse, por si alguien vuelve a abrir el Radar enseguida (Requirement 1.3).
+    if (kind === 'demo') {
+      this.stopChannel(kind);
+      return;
+    }
+    if (this.idleTimers.has(kind)) return;
+    this.idleTimers.set(
+      kind,
+      setTimeout(() => {
+        this.idleTimers.delete(kind);
+        if (this.channels.get(kind)?.sessions.size === 0) this.stopChannel(kind);
+      }, RADAR_SOURCE_IDLE_CLOSE_MS),
+    );
+  }
+
+  private stopChannel(kind: SourceKind): void {
+    const channel = this.channels.get(kind);
+    if (!channel) return;
     channel.source.stop();
     this.channels.delete(kind);
+    // Una fuente detenida no tiene estado; la hora del último Evento real sí se conserva.
+    if (kind === 'certstream') this.liveStatus = null;
     this.deps.log('radar_source_stopped', { sessions: this.sessions.size });
   }
 
+  /** Lo que se le cuenta a una sesión sobre la fuente en vivo (Requirements 1.5, 2.4 y 2.7). */
+  private statusFor(session: RadarSession): StatusMessage {
+    return { mode: session.mode, sourceStatus: this.liveStatus, lastLiveEventAt: this.lastLiveEventAt, degraded: 0 };
+  }
+
+  /**
+   * La Fuente CT en vivo cambió de estado: se avisa a todas las sesiones, también a las que están
+   * en Modo demo, para que puedan mostrar la hora del último Evento real y ofrecer volver (2.7).
+   * Cuando la fuente vuelve a estar en vivo, las sesiones que solo la vigilaban dejan de hacerlo.
+   */
+  private onSourceStatus(kind: SourceKind, status: SourceStatus): void {
+    if (kind !== 'certstream') return;
+    this.liveStatus = status;
+    for (const session of this.sessions.values()) {
+      if (status.state === 'live' && session.watchesLive) {
+        session.watchesLive = false;
+        this.syncSubscriptions(session);
+      }
+      if (session.attached) session.send('status', this.statusFor(session));
+    }
+  }
   /**
    * Grupos por la huella de la Lista de vigilancia: las marcas en orden, con sus Dominios oficiales.
    * El umbral no cuenta: el puntaje se calcula una vez por grupo y cada sesión aplica el suyo.
@@ -288,6 +370,31 @@ export class RadarHub {
     return true;
   }
 
+  /**
+   * Cambia el modo de una sola sesión (Requirements 2.4, 2.7 y 2.8): no afecta a las demás. Devuelve
+   * false si la sesión no existe o si pide `live` y no hay Fuente CT. Lo ya contado se conserva.
+   * Si pasa al Modo demo mientras la fuente en vivo no está en vivo, la sesión sigue pendiente de
+   * ella para poder ofrecerle volver cuando regrese (2.7).
+   */
+  updateMode(sessionId: string, mode: RadarMode): boolean {
+    const session = this.sessions.get(sessionId);
+    if (!session) return false;
+    if (mode === 'live' && !this.deps.liveAvailable) return false;
+    if (mode !== session.mode) {
+      const from = this.countersOf(sourceKindOf(session.mode));
+      const to = this.countersOf(sourceKindOf(mode));
+      session.carriedTotal += from.total - session.totalAtOpen;
+      session.carriedCapacityDropped += from.capacityDropped - session.capacityDroppedAtOpen;
+      session.totalAtOpen = to.total;
+      session.capacityDroppedAtOpen = to.capacityDropped;
+      session.watchesLive = mode === 'demo' && session.mode === 'live' && this.liveStatus?.state !== 'live';
+      session.mode = mode;
+      this.syncSubscriptions(session);
+    }
+    if (session.attached) session.send('status', this.statusFor(session));
+    return true;
+  }
+
   /** Reemplaza Mi lista de una sesión (Requirement 10.9). Devuelve false si la sesión no existe. */
   updateMyDomains(sessionId: string, myDomains: string[]): boolean {
     const session = this.sessions.get(sessionId);
@@ -296,10 +403,12 @@ export class RadarHub {
     return true;
   }
 
-  private onEvent(subscribers: ReadonlySet<string>, counters: CounterWindow, event: RadarEvent): void {
+  private onEvent(kind: SourceKind, subscribers: ReadonlySet<string>, counters: CounterWindow, event: RadarEvent): void {
     const now = this.deps.now();
     counters.add(now);
     this.events.put(event);
+    if (kind === 'certstream') this.lastLiveEventAt = event.receivedAt;
+    const mode = modeOfKind(kind);
     let summary: EventSummary | null = null;
     // El trabajo común se hace una vez por Evento, y el puntaje una vez por grupo (Requirement 7.6).
     let prepared: PreparedDomain[] | null = null;
@@ -307,7 +416,8 @@ export class RadarHub {
     let display: Map<string, string> | null = null;
     for (const id of subscribers) {
       const session = this.sessions.get(id);
-      if (!session?.attached) continue;
+      // Una sesión pendiente de la fuente en vivo, pero en Modo demo, no recibe sus Eventos.
+      if (!session?.attached || session.mode !== mode) continue;
       // Búsqueda (Requirements 5.1 y 5.9): se busca en todos los Eventos, no solo en la muestra.
       const matched = session.matchesSearch(event.domains);
       const sendMatch = () => {
@@ -389,22 +499,30 @@ const HUB_KEY = Symbol.for('cert-garden-monitor.radarHub');
 /**
  * La instancia única del proceso. Se guarda en `globalThis` para que `next dev`, al recargar
  * módulos, no cree una segunda instancia con su propia conexión a la fuente.
+ *
+ * Lee `CT_SOURCE_URL` una sola vez, al crearla (Requirements 1.2 y 2.6): sin una dirección `ws://` o
+ * `wss://` válida, no hay Fuente CT y todas las sesiones usan el Modo demo. Para cambiar la dirección
+ * hay que reiniciar el servidor.
  */
 export function getRadarHub(): RadarHub {
   const store = globalThis as typeof globalThis & { [HUB_KEY]?: RadarHub };
+  store[HUB_KEY] ??= createRadarHub();
+  return store[HUB_KEY];
+}
+
+function createRadarHub(): RadarHub {
+  const log = createRadarLogger();
+  const config = readCtSourceConfig(process.env);
+  // Se anota solo que la dirección no sirve, nunca la dirección: puede llevar claves.
+  if (config.kind === 'invalid') log('radar_source_url_invalid');
   // El archivo se lee una sola vez por proceso, aunque la fuente se detenga y vuelva a arrancar.
   let demoLines: string[] | null = null;
-  store[HUB_KEY] ??= new RadarHub({
+  const rate = readRadarEnvLimits(process.env).RADAR_DEMO_RATE;
+  return new RadarHub({
     now: () => Date.now(),
-    log: createRadarLogger(),
-    // La Fuente CT en vivo llega en la tarea 19. Hasta entonces, todas las sesiones usan el Modo demo,
-    // aunque exista CT_SOURCE_URL.
-    liveAvailable: false,
-    createSource: (kind) => {
-      if (kind !== 'demo') throw new Error('Fuente CT en vivo todavía no disponible');
-      const rate = readRadarEnvLimits(process.env).RADAR_DEMO_RATE;
-      return new DemoSource({ lines: () => (demoLines ??= loadDemoLines(DEMO_EVENTS_FILE)), rate, now: () => Date.now() });
-    },
+    log,
+    liveAvailable: config.kind === 'configured',
+    createSource: (kind) =>
+      createSource(kind, { config, now: () => Date.now(), demo: { lines: () => (demoLines ??= loadDemoLines(DEMO_EVENTS_FILE)), rate } }),
   });
-  return store[HUB_KEY];
 }

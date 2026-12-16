@@ -114,6 +114,12 @@ export interface ReadyMessage {
 }
 
 export interface StatusMessage {
+  /** El modo de esta sesión, que puede cambiar con `PUT { mode }` (Requirement 2.8). */
+  mode: RadarMode;
+  /**
+   * El estado de la Fuente CT en vivo, también para las sesiones en Modo demo (Requirement 2.7), o
+   * null si la fuente no está arrancada o todavía no informó.
+   */
   sourceStatus: SourceStatus | null;
   lastLiveEventAt: string | null;
   degraded: DegradedLevel;

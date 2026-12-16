@@ -5,7 +5,7 @@ import { createRadarLogger, formatRadarLog, type RadarLogEvent, type RadarLogFie
 import type { RadarOutgoing } from '@/lib/radar/session';
 import { nextEventId, type CtSource, type SourceHandlers, type SourceKind } from '@/lib/radar/source/ct-source';
 import { DemoSource } from '@/lib/radar/source/demo-source';
-import type { Counters, RadarEvent } from '@/types/radar';
+import type { Counters, RadarEvent, SourceStatus, StatusMessage } from '@/types/radar';
 
 const START = Date.UTC(2026, 11, 10, 12, 0, 0);
 const SECRET_DOMAIN = 'mi-dominio-privado.example';
@@ -394,5 +394,180 @@ describe('cert-radar Requirements 5.7, 12.8 y 12.13: búsqueda literal y privaci
     expect(hub.getSession(session.id)).toBeUndefined();
     expect(logs.join('\n')).not.toContain('busqueda-secreta');
     hub.shutdown();
+  });
+});
+
+describe('cert-radar Requirements 1.3, 1.5, 2.4, 2.7 y 2.8: modo por sesión y fuente en vivo (parte 4)', () => {
+  /** La Fuente CT en vivo falsa: igual que `FakeSource`, pero de tipo `certstream`, y que avisa su estado. */
+  class LiveFake extends FakeSource {
+    override readonly kind: SourceKind = 'certstream';
+    status(s: SourceStatus) {
+      this.handlers?.onStatus(s);
+    }
+  }
+
+  function setupLive(liveAvailable = true) {
+    const demo = new FakeSource();
+    const live = new LiveFake();
+    const hub = new RadarHub({ now: () => Date.now(), createSource: (kind) => (kind === 'demo' ? demo : live), log: () => {}, liveAvailable });
+    return { hub, demo, live };
+  }
+  const statusesOf = (c: ReturnType<typeof collect>) =>
+    c.messages.flatMap((m) => (m.kind === 'event' && m.event === 'status' ? [m.data as StatusMessage] : []));
+  const open = (hub: RadarHub, mode: 'live' | 'demo') => {
+    const session = hub.openSession(mode, 's');
+    return { session, c: collect(hub, session.id) };
+  };
+
+  it('Req 2.8 y 10.7: sesiones en modos distintos reciben solo los Eventos de su fuente, y cada fuente arranca una sola vez', () => {
+    const { hub, demo, live } = setupLive();
+    const a = open(hub, 'live');
+    const b = open(hub, 'demo');
+    const c = open(hub, 'live');
+    demo.emit(3, 'invernadero.example');
+    live.emit(2, 'en-vivo.example');
+    expect([a.c.samples(), b.c.samples(), c.c.samples()]).toEqual([2, 3, 2]);
+    expect([live.starts, demo.starts]).toEqual([1, 1]);
+    hub.shutdown();
+  });
+
+  it('Req 1.5: "ready" y "status" llevan el estado de la fuente y la hora del último Evento real, también para las sesiones en Modo demo', () => {
+    const { hub, live } = setupLive();
+    const a = open(hub, 'live');
+    const b = open(hub, 'demo');
+    expect(a.c.messages[0]).toMatchObject({ event: 'ready', data: { mode: 'live', liveAvailable: true, sourceStatus: null, lastLiveEventAt: null } });
+    live.status({ state: 'live' });
+    live.emit(1, 'en-vivo.example');
+    const eventAt = new Date(Date.now()).toISOString();
+    vi.advanceTimersByTime(5000);
+    live.status({ state: 'reconnecting', attempt: 1 });
+    for (const c of [a.c, b.c]) {
+      expect(statusesOf(c).at(-1)).toEqual({ mode: c === a.c ? 'live' : 'demo', sourceStatus: { state: 'reconnecting', attempt: 1 }, lastLiveEventAt: eventAt, degraded: 0 });
+    }
+    // Una sesión nueva, abierta después, también recibe el estado y la hora.
+    const late = open(hub, 'demo');
+    expect(late.c.messages[0]).toMatchObject({ event: 'ready', data: { sourceStatus: { state: 'reconnecting', attempt: 1 }, lastLiveEventAt: eventAt } });
+    hub.shutdown();
+  });
+
+  it('Req 1.3: sin sesiones en vivo, la Fuente CT se cierra a los 30 segundos y no antes; el Modo demo no la mantiene abierta', () => {
+    const { hub, demo, live } = setupLive();
+    const a = open(hub, 'live');
+    open(hub, 'demo');
+    hub.closeSession(a.session.id);
+    vi.advanceTimersByTime(29_999);
+    expect(live.stops).toBe(0);
+    vi.advanceTimersByTime(1);
+    expect(live.stops).toBe(1);
+    expect(demo.stops).toBe(0);
+    expect(hub.stats().runningSources).toEqual(['demo']);
+    hub.shutdown();
+  });
+
+  it('Req 1.3: si alguien abre el Radar en vivo antes de los 30 segundos, la fuente no se cierra ni se vuelve a abrir', () => {
+    const { hub, live } = setupLive();
+    const a = open(hub, 'live');
+    hub.closeSession(a.session.id);
+    vi.advanceTimersByTime(20_000);
+    const b = open(hub, 'live');
+    vi.advanceTimersByTime(60_000);
+    expect(live.starts).toBe(1);
+    expect(live.stops).toBe(0);
+    hub.closeSession(b.session.id);
+    vi.advanceTimersByTime(30_000);
+    expect(live.stops).toBe(1);
+    // Con la fuente cerrada, una sesión nueva la arranca de nuevo.
+    open(hub, 'live');
+    expect(live.starts).toBe(2);
+    hub.shutdown();
+  });
+
+  it('Req 1.3: al cerrar la fuente se descarta su estado, pero la hora del último Evento real se conserva', () => {
+    const { hub, live } = setupLive();
+    const a = open(hub, 'live');
+    live.status({ state: 'live' });
+    live.emit(1, 'en-vivo.example');
+    const eventAt = new Date(Date.now()).toISOString();
+    hub.closeSession(a.session.id);
+    vi.advanceTimersByTime(30_000);
+    const b = open(hub, 'demo');
+    expect(b.c.messages[0]).toMatchObject({ event: 'ready', data: { sourceStatus: null, lastLiveEventAt: eventAt } });
+    hub.shutdown();
+  });
+
+  it('Req 2.8: cambiar el modo afecta solo a esa sesión, conserva los contadores y le avisa su modo nuevo', () => {
+    const { hub, demo, live } = setupLive();
+    const a = open(hub, 'live');
+    const b = open(hub, 'live');
+    live.status({ state: 'live' });
+    live.emit(5, 'en-vivo.example');
+    expect(hub.updateMode(a.session.id, 'demo')).toBe(true);
+    expect(a.session.mode).toBe('demo');
+    expect(b.session.mode).toBe('live');
+    expect(statusesOf(a.c).at(-1)).toMatchObject({ mode: 'demo' });
+    demo.emit(2, 'invernadero.example');
+    live.emit(1, 'en-vivo.example');
+    // A cuenta lo de antes (5) y lo nuevo del invernadero (2); B sigue con la fuente en vivo (6).
+    expect(hub.countersFor(a.session.id)!.totalSinceOpen).toBe(7);
+    expect(hub.countersFor(b.session.id)!.totalSinceOpen).toBe(6);
+    expect(a.c.samples()).toBe(5 + 2);
+    hub.shutdown();
+  });
+
+  it('Req 2.6: sin Fuente CT, pedir "en vivo" no cambia nada', () => {
+    const { hub } = setupLive(false);
+    const a = open(hub, 'live');
+    expect(a.session.mode).toBe('demo');
+    expect(hub.updateMode(a.session.id, 'live')).toBe(false);
+    expect(a.session.mode).toBe('demo');
+    expect(hub.updateMode('no-existe', 'demo')).toBe(false);
+    hub.shutdown();
+  });
+
+  it('Req 2.8 y 1.3: pasar al Modo demo con la fuente en vivo funcionando no la deja abierta: se cierra a los 30 segundos', () => {
+    const { hub, live } = setupLive();
+    const a = open(hub, 'live');
+    live.status({ state: 'live' });
+    hub.updateMode(a.session.id, 'demo');
+    vi.advanceTimersByTime(30_000);
+    expect(live.stops).toBe(1);
+    // Puede volver cuando quiera: la fuente se arranca otra vez.
+    expect(hub.updateMode(a.session.id, 'live')).toBe(true);
+    expect(live.starts).toBe(2);
+    hub.shutdown();
+  });
+
+  it('Req 2.4 y 2.7: si pasa al Modo demo porque la fuente no responde, sigue pendiente de ella y, cuando vuelve, recibe el aviso sin cambiar de modo', () => {
+    const { hub, demo, live } = setupLive();
+    const a = open(hub, 'live');
+    live.status({ state: 'unavailable', since: new Date(Date.now()).toISOString() });
+    expect(statusesOf(a.c).at(-1)).toMatchObject({ mode: 'live', sourceStatus: { state: 'unavailable' } });
+    hub.updateMode(a.session.id, 'demo');
+    // Mucho después, la fuente sigue abierta porque la sesión está pendiente de ella.
+    vi.advanceTimersByTime(120_000);
+    expect(live.stops).toBe(0);
+    // No recibe Eventos de la fuente en vivo, solo los del invernadero.
+    live.emit(4, 'en-vivo.example');
+    demo.emit(1, 'invernadero.example');
+    expect(a.c.samples()).toBe(1);
+    // La fuente vuelve: la sesión se entera y se queda en Modo demo.
+    live.status({ state: 'live' });
+    expect(statusesOf(a.c).at(-1)).toMatchObject({ mode: 'demo', sourceStatus: { state: 'live' } });
+    expect(a.session.mode).toBe('demo');
+    // Ya avisada, deja de vigilarla, y la fuente se cierra a los 30 segundos.
+    vi.advanceTimersByTime(30_000);
+    expect(live.stops).toBe(1);
+    hub.shutdown();
+  });
+
+  it('Req 10.9: al cerrar una sesión pendiente de la fuente, la fuente se cierra a los 30 segundos', () => {
+    const { hub, live } = setupLive();
+    const a = open(hub, 'live');
+    live.status({ state: 'reconnecting', attempt: 1 });
+    hub.updateMode(a.session.id, 'demo');
+    hub.closeSession(a.session.id);
+    vi.advanceTimersByTime(30_000);
+    expect(live.stops).toBe(1);
+    expect(hub.stats().runningSources).toEqual([]);
   });
 });

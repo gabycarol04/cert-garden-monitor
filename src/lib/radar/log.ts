@@ -10,7 +10,9 @@ export type RadarLogEvent =
   | 'radar_session_opened'
   | 'radar_session_closed'
   | 'radar_source_started'
-  | 'radar_source_stopped';
+  | 'radar_source_stopped'
+  /** `CT_SOURCE_URL` existe pero no es una dirección `ws://` o `wss://`; se ignora. Sin la dirección, que puede llevar claves. */
+  | 'radar_source_url_invalid';
 
 export type RadarLogField = 'sessions' | 'events_per_s' | 'load_pct' | 'last_min' | 'total';
 
@@ -23,6 +25,7 @@ const EVENTS: ReadonlySet<string> = new Set<RadarLogEvent>([
   'radar_session_closed',
   'radar_source_started',
   'radar_source_stopped',
+  'radar_source_url_invalid',
 ]);
 const FIELDS: ReadonlySet<string> = new Set<RadarLogField>(['sessions', 'events_per_s', 'load_pct', 'last_min', 'total']);
 

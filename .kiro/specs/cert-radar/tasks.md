@@ -355,8 +355,8 @@
 
 ## Fase 8: adaptador CertStream
 
-- [ ] 19. Fuente CT en vivo
-  - [ ] 19.1 `src/lib/radar/source/certstream-source.ts`, con `ws`:
+- [x] 19. Fuente CT en vivo
+  - [x] 19.1 `src/lib/radar/source/certstream-source.ts`, con `ws`:
     - lee los mensajes `certificate_update` y los campos del diseño;
     - descarta latidos y mensajes inválidos;
     - envía un ping cada 30 s;
@@ -367,7 +367,7 @@
     - `createSource` lee `CT_SOURCE_URL`.
     - Prueba: `tests/unit/radar-source.test.ts`, con un servidor WebSocket falso en `127.0.0.1` y relojes simulados.
     - _Requirements: 1.1–1.7, 2.4, 12.3_
-  - [ ] 19.2 Modo por sesión:
+  - [x] 19.2 Modo por sesión:
     - `RadarHub` con una sola instancia de cada fuente;
     - `status` y `lastLiveEventAt`;
     - "En vivo" y "Reconectando";
@@ -377,7 +377,7 @@
       - `radar-hub.test.ts` (parte 4): dos sesiones en modos distintos con una fuente falsa;
       - end-to-end con un stream simulado con `page.route` (`liveAvailable: true`): selector, recordar el modo y los ofrecimientos.
     - _Requirements: 1.5, 2.4, 2.7, 2.8, 2.9_
-  - [ ] 19.3 README: cómo apuntar `CT_SOURCE_URL` a un `certstream-server-go` propio. Probarlo a mano es opcional: no es necesario para terminar la tarea.
+  - [x] 19.3 README: cómo apuntar `CT_SOURCE_URL` a un `certstream-server-go` propio. Probarlo a mano es opcional: no es necesario para terminar la tarea. Hecho el 2026-12-13, con la configuración mínima en `docs/certstream-server.yaml`. El comando de Docker no se probó (no hay Docker en el entorno de desarrollo del agente); la conexión del Radar con una fuente falsa en `127.0.0.1` sí se probó contra el servidor de producción.
 
 ## Fase 9: límites de capacidad
 
