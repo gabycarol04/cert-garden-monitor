@@ -55,6 +55,8 @@ export class RadarSession {
   private readonly findings = new Map<string, StoredFinding>();
   /** Fuentes a las que está suscrita en el `RadarHub`; lo maneja el hub. */
   readonly subscribed = new Set<SourceKind>();
+  /** La última señal de vida: el ping o cualquier otra petición autorizada de esta sesión (Requirement 10.14). */
+  lastSeenAt = 0;
   /** Si, estando en Modo demo, sigue pendiente de la fuente en vivo para ofrecer volver (Requirement 2.7). */
   watchesLive = false;
   /** Lo contado en el modo anterior cuando la sesión cambia de modo: los contadores no se reinician. */

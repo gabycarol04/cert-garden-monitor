@@ -1,5 +1,5 @@
 'use client';
-import { Leaf, Loader2, RefreshCw, TriangleAlert, Wifi } from 'lucide-react';
+import { Leaf, Loader2, RefreshCw, TriangleAlert, Wifi, WifiOff } from 'lucide-react';
 import { formatClock } from '@/lib/client/radar-feed';
 import type { RadarMode } from '@/types/radar';
 import { useI18n } from '../I18nProvider';
@@ -25,6 +25,14 @@ export function ConnectionStatus() {
       <>
         <TriangleAlert className="size-5 text-red-700 dark:text-red-400" aria-hidden="true" />
         <span>{s.failed}</span>
+      </>
+    );
+  } else if (connection.state === 'rejected') {
+    // Sin conexión por un máximo (Requirements 10.11, 10.12 y 10.16): el aviso de abajo explica por qué y qué hacer.
+    content = (
+      <>
+        <WifiOff className="size-5 text-stone-600 dark:text-stone-400" aria-hidden="true" />
+        <span className="font-semibold" data-testid="radar-rejected-label">{s.rejected}</span>
       </>
     );
   } else if (retrying) {

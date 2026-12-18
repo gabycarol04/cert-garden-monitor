@@ -2,18 +2,24 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import {
   RADAR_COUNTER_WINDOW_S,
+  RADAR_ENV_DEFAULTS,
   RADAR_HEARTBEAT_MS,
   RADAR_SERVER_EVENTS,
+  RADAR_SESSION_TTL_MS,
   RADAR_SOURCE_IDLE_CLOSE_MS,
   RADAR_STREAM_ATTACH_MS,
+  RADAR_SWEEP_MS,
   readRadarEnvLimits,
+  readRadarTrustProxy,
 } from '@/lib/config/radar-limits';
-import type { Counters, EventSummary, Finding, RadarEvent, RadarMode, SourceStatus, StatusMessage, WatchlistEntry } from '@/types/radar';
+import { INITIAL_WATCHLIST } from '@/lib/radar-shared/initial-watchlist';
+import type { Counters, EventSummary, Finding, RadarEvent, RadarMode, RejectBody, SourceStatus, StatusMessage, WatchlistEntry } from '@/types/radar';
 import { toDisplayDomain } from './detect/display';
 import { findEmission } from './detect/emission';
 import { prepareEvent, type PreparedDomain } from './detect/prepare';
 import { bestSuspicion, compileWatchlist, isSuspicious, type CompiledBrand, type Suspicion } from './detect/score';
 import { createRadarLogger, type RadarLogger } from './log';
+import { SessionRateLimiter, type QuotaResult } from './rate-limit';
 import { secretsMatch } from './session-cookie';
 import { RadarSession, type RadarSink, type SessionConfig } from './session';
 import { createSource } from './source/create-source';
@@ -82,6 +88,37 @@ export function summarize(event: RadarEvent): EventSummary {
 const sourceKindOf = (mode: RadarMode): SourceKind => (mode === 'live' ? 'certstream' : 'demo');
 const modeOfKind = (kind: SourceKind): RadarMode => (kind === 'certstream' ? 'live' : 'demo');
 
+/**
+ * La huella de una Lista de vigilancia: las marcas en orden, con sus Dominios oficiales. El umbral no
+ * cuenta (Requirement 10.12). Una lista vacía no tiene huella: no hace trabajo de detección.
+ */
+export function groupKeyOf(watchlist: readonly WatchlistEntry[]): string | null {
+  if (watchlist.length === 0) return null;
+  return watchlist.map((e) => `${e.brand}:${[...e.officials].sort().join(',')}`).join('|');
+}
+
+/** La huella de la Lista de vigilancia inicial, para saber si ya está en uso (Requirement 10.12). */
+const INITIAL_GROUP_KEY = groupKeyOf(INITIAL_WATCHLIST);
+
+/** Los máximos del hub (Requirements 10.11, 10.12 y 10.16). Todos se pueden cambiar con una variable de entorno. */
+export interface RadarHubLimits {
+  /** Conexiones del Radar simultáneas. */
+  maxSessions: number;
+  /** Configuraciones distintas de Lista de vigilancia. */
+  maxGroups: number;
+  /** Conexiones creadas por dirección IP por minuto. */
+  sessionsPerIpPerMin: number;
+  /** Si hay un balanceador de confianza delante (la IP sale de `X-Forwarded-For`). */
+  trustProxy: boolean;
+}
+
+export const DEFAULT_HUB_LIMITS: RadarHubLimits = {
+  maxSessions: RADAR_ENV_DEFAULTS.RADAR_MAX_SESSIONS,
+  maxGroups: RADAR_ENV_DEFAULTS.RADAR_MAX_GROUPS,
+  sessionsPerIpPerMin: RADAR_ENV_DEFAULTS.RADAR_SESSIONS_PER_IP_PER_MIN,
+  trustProxy: false,
+};
+
 export interface RadarHubDeps {
   /** Reloj (tech.md regla 7). */
   now: () => number;
@@ -90,6 +127,8 @@ export interface RadarHubDeps {
   log: RadarLogger;
   /** Si hay una Fuente CT configurada. Mientras sea false, toda sesión usa el Modo demo. */
   liveAvailable: boolean;
+  /** Los máximos; lo que no se indique usa el valor por defecto. */
+  limits?: Partial<RadarHubLimits>;
 }
 
 /**
@@ -114,22 +153,66 @@ export class RadarHub {
   private lastLiveEventAt: string | null = null;
   /** Esperas de 30 s antes de cerrar la Fuente CT en vivo sin sesiones (Requirement 1.3). */
   private readonly idleTimers = new Map<SourceKind, ReturnType<typeof setTimeout>>();
+  readonly limits: RadarHubLimits;
+  private readonly rateLimiter: SessionRateLimiter;
 
-  constructor(private readonly deps: RadarHubDeps) {}
+  constructor(private readonly deps: RadarHubDeps) {
+    this.limits = { ...DEFAULT_HUB_LIMITS, ...deps.limits };
+    this.rateLimiter = new SessionRateLimiter(this.limits.sessionsPerIpPerMin, deps.now);
+  }
 
   get liveAvailable(): boolean {
     return this.deps.liveAvailable;
   }
 
   /**
-   * Abre una Conexión del Radar. Si no se le conecta un stream en 10 s, se descarta.
-   * Los máximos llegan en la tarea 20.
+   * Si una Conexión del Radar nueva, con esa Lista de vigilancia, cabe en los máximos (Requirements
+   * 10.11 y 10.12). Devuelve null si cabe, o el motivo del rechazo. Una configuración que ya está en
+   * uso se acepta aunque los grupos estén llenos, porque no agrega trabajo; una lista vacía tampoco.
+   */
+  checkCapacity(watchlist: readonly WatchlistEntry[]): RejectBody | null {
+    if (this.sessions.size >= this.limits.maxSessions) return { reason: 'max_sessions' };
+    return this.checkGroupRoom(watchlist, 0);
+  }
+
+  /**
+   * Si una sesión ya abierta puede cambiar a esa Lista de vigilancia (Requirement 10.13). Si es la
+   * única de su grupo, ese grupo se libera, así que cambiar de lista no ocupa un lugar más.
+   */
+  checkWatchlistChange(sessionId: string, watchlist: readonly WatchlistEntry[]): RejectBody | null {
+    const session = this.sessions.get(sessionId);
+    const own = session?.groupKey ? this.groups.get(session.groupKey) : undefined;
+    return this.checkGroupRoom(watchlist, own && own.sessions.size === 1 ? 1 : 0);
+  }
+
+  private checkGroupRoom(watchlist: readonly WatchlistEntry[], freed: number): RejectBody | null {
+    const key = groupKeyOf(watchlist);
+    if (key === null || this.groups.has(key)) return null;
+    if (this.groups.size - freed < this.limits.maxGroups) return null;
+    // Solo se ofrece "Usar la lista inicial" si su configuración ya está en uso: si no, también se rechazaría.
+    return { reason: 'max_groups', initialAvailable: INITIAL_GROUP_KEY !== null && this.groups.has(INITIAL_GROUP_KEY) };
+  }
+
+  /** Si esa dirección puede crear otra sesión ahora (Requirement 10.16). No gasta cupo. */
+  checkIpQuota(key: string): QuotaResult {
+    return this.rateLimiter.check(key);
+  }
+
+  /** Anota una sesión creada para esa dirección; solo se llama cuando el servidor llegó a abrirla. */
+  recordIpCreation(key: string): void {
+    this.rateLimiter.record(key);
+  }
+
+  /**
+   * Abre una Conexión del Radar. Si no se le conecta un stream en 10 s, se descarta. No revisa los
+   * máximos: eso lo hace quien la pide, con `checkCapacity`, antes de abrirla.
    */
   openSession(requested: RadarMode, secret = '', config?: SessionConfig): RadarSession {
     const mode: RadarMode = requested === 'live' && this.deps.liveAvailable ? 'live' : 'demo';
     const kind = sourceKindOf(mode);
     const counters = this.countersOf(kind);
     const session = new RadarSession(randomUUID(), mode, secret, counters.total, counters.capacityDropped, config);
+    session.lastSeenAt = this.deps.now();
     this.sessions.set(session.id, session);
     this.joinGroup(session);
     session.attachTimer = setTimeout(() => {
@@ -141,11 +224,16 @@ export class RadarHub {
     return session;
   }
 
-  /** La sesión, solo si el secreto coincide. Si no, null: igual que si no existiera. */
+  /**
+   * La sesión, solo si el secreto coincide. Si no, null: igual que si no existiera. Toda petición
+   * autorizada cuenta como señal de vida de la sesión (Requirement 10.14).
+   */
   authorize(sessionId: string, secrets: readonly string[]): RadarSession | null {
     const session = this.sessions.get(sessionId);
     if (!session || session.secret === '') return null;
-    return secrets.some((s) => secretsMatch(session.secret, s)) ? session : null;
+    if (!secrets.some((s) => secretsMatch(session.secret, s))) return null;
+    session.lastSeenAt = this.deps.now();
+    return session;
   }
 
   /**
@@ -321,7 +409,7 @@ export class RadarHub {
   private joinGroup(session: RadarSession): void {
     const { watchlist } = session.config;
     if (watchlist.length === 0) return;
-    const key = watchlist.map((e) => `${e.brand}:${[...e.officials].sort().join(',')}`).join('|');
+    const key = groupKeyOf(watchlist)!;
     let group = this.groups.get(key);
     if (!group) {
       group = { brands: compileWatchlist(watchlist), sessions: new Set() };
@@ -469,9 +557,25 @@ export class RadarHub {
     }
   }
 
+  /**
+   * Limpieza periódica (Requirement 10.14): descarta las sesiones que llevan `RADAR_SESSION_TTL_MS` = 60 s
+   * sin ping ni ninguna otra petición, aunque su stream siga abierto (un proxy puede dejar la conexión
+   * colgada). Descartar es lo mismo que cerrar: se borra todo lo de la sesión (10.9). También quita del
+   * cupo por IP las anotaciones que ya salieron de la ventana.
+   */
+  sweep(): void {
+    const now = this.deps.now();
+    for (const session of [...this.sessions.values()]) {
+      if (now - session.lastSeenAt >= RADAR_SESSION_TTL_MS) this.closeSession(session.id);
+    }
+    this.rateLimiter.sweep();
+  }
+
   private startTimers(): void {
     if (this.timers.length > 0) return;
     this.timers = [
+      // Limpieza de sesiones sin señal, cada 10 s (Requirement 10.14).
+      setInterval(() => this.sweep(), RADAR_SWEEP_MS),
       // Contadores una vez por segundo (Requirement 11.6).
       setInterval(() => {
         for (const session of this.sessions.values()) {
@@ -517,11 +621,18 @@ function createRadarHub(): RadarHub {
   if (config.kind === 'invalid') log('radar_source_url_invalid');
   // El archivo se lee una sola vez por proceso, aunque la fuente se detenga y vuelva a arrancar.
   let demoLines: string[] | null = null;
-  const rate = readRadarEnvLimits(process.env).RADAR_DEMO_RATE;
+  const env = readRadarEnvLimits(process.env);
+  const rate = env.RADAR_DEMO_RATE;
   return new RadarHub({
     now: () => Date.now(),
     log,
     liveAvailable: config.kind === 'configured',
+    limits: {
+      maxSessions: env.RADAR_MAX_SESSIONS,
+      maxGroups: env.RADAR_MAX_GROUPS,
+      sessionsPerIpPerMin: env.RADAR_SESSIONS_PER_IP_PER_MIN,
+      trustProxy: readRadarTrustProxy(process.env),
+    },
     createSource: (kind) =>
       createSource(kind, { config, now: () => Date.now(), demo: { lines: () => (demoLines ??= loadDemoLines(DEMO_EVENTS_FILE)), rate } }),
   });

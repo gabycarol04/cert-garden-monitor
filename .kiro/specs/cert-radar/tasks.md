@@ -381,20 +381,20 @@
 
 ## Fase 9: límites de capacidad
 
-- [ ] 20. Límites de capacidad
-  - [ ] 20.1 Máximo de sesiones y de configuraciones:
+- [x] 20. Límites de capacidad
+  - [x] 20.1 Máximo de sesiones y de configuraciones:
     - respuestas 429 con su `reason`;
     - `initialAvailable`;
     - `PUT` de la lista con los grupos llenos: el servidor conserva la lista anterior, y el navegador muestra "El radar está lleno: tus flores protegidas nuevas se guardaron…" con "Reintentar".
     - _Requirements: 10.11, 10.12, 10.13_
-  - [ ] 20.2 Sesiones sin señal:
+  - [x] 20.2 Sesiones sin señal:
     - expiración a los 60 s sin ping y limpieza cada 10 s;
     - `POST /api/radar/session/[id]/replace`, que comprueba la cookie;
     - el cliente usa `replace` al reconectar.
     - _Requirements: 1.9, 10.14, 10.15_
-  - [ ] 20.3 Cupo por IP, con `RADAR_TRUST_PROXY` y `Retry-After`. Solo cuentan las sesiones creadas. Muestra "Demasiadas conexiones seguidas. Vuelve a intentarlo en N segundos".
+  - [x] 20.3 Cupo por IP, con `RADAR_TRUST_PROXY` y `Retry-After`. Solo cuentan las sesiones creadas. Muestra "Demasiadas conexiones seguidas. Vuelve a intentarlo en N segundos".
     - _Requirements: 10.16_
-  - [ ] 20.4 Aviso de radar lleno: el texto, "Reintentar", que no reintenta solo, el enlace a `/guia#radar-lleno` y "Usar la lista inicial" cuando corresponde. Nunca ofrece el Modo demo. En la Guía, el apartado `id="radar-lleno"`.
+  - [x] 20.4 Aviso de radar lleno: el texto, "Reintentar", que no reintenta solo, el enlace a `/guia#radar-lleno` y "Usar la lista inicial" cuando corresponde. Nunca ofrece el Modo demo. En la Guía, el apartado `id="radar-lleno"`.
     - _Requirements: 3.5 (apartado), 10.11, 10.12, 10.18 (aviso)_
   - Pruebas:
     - `tests/unit/radar-capacity.test.ts` (parte 1): máximos, umbral sin grupo propio, `PUT` con los grupos llenos, 59 y 60 s, `replace` con y sin el secreto, y el séptimo intento de un minuto;
@@ -402,7 +402,7 @@
 
 ## Fase 10: pestañas ocultas
 
-- [ ] 21. Pestañas ocultas
+- [x] 21. Pestañas ocultas
   - `src/lib/client/radar-visibility.ts` (`visibilityAction`, una función pura que recibe el reloj):
     - a los 5 minutos oculta, cierra la conexión, revisándolo al llegar `counters`;
     - al volver a verse, reconecta sola, también si el navegador cortó el stream;

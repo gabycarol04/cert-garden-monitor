@@ -9,7 +9,7 @@ import { EventFeed } from './EventFeed';
 import { FindingsAnnouncer } from './FindingsAnnouncer';
 import { RadarCounters } from './RadarCounters';
 import { RadarFilters, searchToSend } from './RadarFilters';
-import { DemoNotice, IntroNotice, RecoveredNotice, ResponsibleNotice, SourceOffer } from './RadarNotices';
+import { DemoNotice, IntroNotice, ListFullNotice, RecoveredNotice, RejectedNotice, ResponsibleNotice, ReturnedNotice, SourceOffer } from './RadarNotices';
 import { ProtectedFlowersPanel } from './ProtectedFlowersPanel';
 import { RadarProvider, useRadar } from './RadarProvider';
 import { SeedStrip } from './SeedStrip';
@@ -53,8 +53,11 @@ function RadarLayout() {
       <DemoNotice />
       <IntroNotice />
       <ConnectionStatus />
+      <RejectedNotice />
       <SourceOffer />
       <RecoveredNotice />
+      <ReturnedNotice />
+      <ListFullNotice />
       <RadarCounters />
       <ProtectedFlowersPanel />
       <RadarFilters

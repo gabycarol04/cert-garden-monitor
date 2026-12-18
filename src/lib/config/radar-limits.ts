@@ -109,6 +109,9 @@ export const RADAR_INPUT_QUEUE = 1000;
 /** Cada cuántos segundos se escribe el log de descartes por capacidad (Requirement 10.21). */
 export const RADAR_CAPACITY_LOG_S = 60;
 
+/** Ventana del cupo de creación de sesiones por IP (Requirement 10.16): un minuto. */
+export const RADAR_RATE_WINDOW_MS = 60_000;
+
 // --- Valores que se pueden cambiar con una variable de entorno ---
 
 /** Valores por defecto de los límites configurables. */
@@ -124,6 +127,15 @@ export const RADAR_ENV_DEFAULTS = {
 } as const;
 
 export type RadarEnvLimits = { -readonly [K in keyof typeof RADAR_ENV_DEFAULTS]: number };
+
+/**
+ * `RADAR_TRUST_PROXY=true` indica que el servidor está detrás de un balanceador de confianza (en AWS,
+ * el ALB), así que la IP del cliente se toma de `X-Forwarded-For` (Requirement 10.16). Cualquier otro
+ * valor, o ninguno, es "sin proxy": el cupo por IP es uno solo para todos.
+ */
+export function readRadarTrustProxy(env: Readonly<Record<string, string | undefined>>): boolean {
+  return env.RADAR_TRUST_PROXY?.trim().toLowerCase() === 'true';
+}
 
 /** Acepta solo enteros positivos escritos con dígitos ("10", no "10.5", "-1", "0" ni "1e3"). */
 function parsePositiveInt(raw: string | undefined): number | null {

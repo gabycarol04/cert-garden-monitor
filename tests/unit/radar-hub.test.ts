@@ -63,6 +63,13 @@ function collect(hub: RadarHub, sessionId: string) {
   };
 }
 
+/** Avanza el reloj mandando una señal de vida cada 10 s, como el ping del navegador (Requirement 10.14). */
+function advanceAlive(sessions: { lastSeenAt: number }[], ms: number) {
+  for (let t = 0; t < ms; t += 10_000) {
+    vi.advanceTimersByTime(Math.min(10_000, ms - t));
+    for (const s of sessions) s.lastSeenAt = Date.now();
+  }
+}
 beforeEach(() => {
   vi.useFakeTimers({ now: START });
 });
@@ -147,11 +154,12 @@ describe('cert-radar Requirement 4.6: contadores globales', () => {
 
   it('Req 4.6: "últimos 60 segundos" deja de contar los Eventos viejos, y el total los conserva', () => {
     const { hub, source } = setup();
-    const a = collect(hub, hub.openSession('demo').id);
+    const session = hub.openSession('demo');
+    const a = collect(hub, session.id);
     source.emit(100);
-    vi.advanceTimersByTime(30_000);
+    advanceAlive([session], 30_000);
     source.emit(40);
-    vi.advanceTimersByTime(31_000);
+    advanceAlive([session], 31_000);
     expect(a.lastCounters()).toMatchObject({ eventsLast60s: 40, totalSinceOpen: 140 });
   });
 
@@ -544,7 +552,7 @@ describe('cert-radar Requirements 1.3, 1.5, 2.4, 2.7 y 2.8: modo por sesión y f
     expect(statusesOf(a.c).at(-1)).toMatchObject({ mode: 'live', sourceStatus: { state: 'unavailable' } });
     hub.updateMode(a.session.id, 'demo');
     // Mucho después, la fuente sigue abierta porque la sesión está pendiente de ella.
-    vi.advanceTimersByTime(120_000);
+    advanceAlive([a.session], 120_000);
     expect(live.stops).toBe(0);
     // No recibe Eventos de la fuente en vivo, solo los del invernadero.
     live.emit(4, 'en-vivo.example');

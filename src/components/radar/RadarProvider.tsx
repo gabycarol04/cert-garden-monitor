@@ -1,12 +1,13 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { RadarClient, type ConnectionInfo, type DetailResult } from '@/lib/client/radar-client';
+import { INITIAL_CONNECTION, RadarClient, type ConnectionInfo, type DetailResult } from '@/lib/client/radar-client';
 import { addEmission, radarMyDomains } from '@/lib/client/radar-emissions';
 import { pushMatch, pushRow, shouldAnnounce, type FeedRow } from '@/lib/client/radar-feed';
-import { RADAR_FINDINGS_IN_BROWSER } from '@/lib/config/radar-limits';
+import { RADAR_FINDINGS_IN_BROWSER, RADAR_RETURN_NOTICE_MS } from '@/lib/config/radar-limits';
+import { INITIAL_WATCHLIST } from '@/lib/radar-shared/initial-watchlist';
 import { domainsStore } from '@/lib/storage/local-store';
 import { emissionsStore, radarModeStore, thresholdStore, watchlistStore } from '@/lib/storage/radar-store';
-import type { Counters, Finding, RadarMode, SourceStatus } from '@/types/radar';
+import type { Counters, Finding, RadarMode, RejectBody, SourceStatus } from '@/types/radar';
 
 export type EmissionFinding = Extract<Finding, { kind: 'emission' }>;
 
@@ -41,6 +42,14 @@ interface RadarState {
   awaitingLive: boolean;
   /** Se oculta el aviso de "hallazgos que no se recuperan" (Requirement 1.9). */
   dismissRecovered: () => void;
+  /** Si la Lista de vigilancia nueva no se pudo aplicar porque los grupos están llenos (Requirement 10.13). */
+  listBlocked: RejectBody | null;
+  /** "Reintentar" después de un 429: un `POST` nuevo, ahora (Requirements 10.11, 10.12 y 10.16). */
+  retryConnection: () => void;
+  /** "Usar la lista inicial" (Requirement 10.12): restaura la Lista de vigilancia inicial y reintenta. */
+  restoreInitialAndRetry: () => void;
+  /** "Reintentar" el cambio de la Lista de vigilancia cuando los grupos estaban llenos (Requirement 10.13). */
+  retryList: () => void;
   /** La búsqueda que se envió al servidor, en minúsculas, o null (Requirement 5.1). */
   search: string | null;
   /** Envía o borra la búsqueda. Solo recibe textos ya validados de 3 a 100 caracteres, o null. */
@@ -51,14 +60,14 @@ interface RadarState {
 
 const RadarContext = createContext<RadarState | null>(null);
 
-const INITIAL: ConnectionInfo = { state: 'connecting', mode: null, liveAvailable: false, recoveredFromLoss: false, failure: null };
 
 /**
  * Conexión del Radar de esta pestaña (cert-radar, Requirements 1.8 y 1.9). Solo se monta en
  * `/radar`: al salir de la vista o cerrar la pestaña, la conexión se cierra (Requirements 1.3 y 10.9).
  */
 export function RadarProvider({ children }: { children: ReactNode }) {
-  const [connection, setConnection] = useState<ConnectionInfo>(INITIAL);
+  const [connection, setConnection] = useState<ConnectionInfo>(INITIAL_CONNECTION);
+  const [listBlocked, setListBlocked] = useState<RejectBody | null>(null);
   const [rows, setRows] = useState<FeedRow[]>([]);
   const [findings, setFindings] = useState<Finding[]>([]);
   const [counters, setCounters] = useState<Counters | null>(null);
@@ -76,11 +85,21 @@ export function RadarProvider({ children }: { children: ReactNode }) {
   // El modo de esta pestaña. Al abrirla se lee lo guardado una sola vez; después, al reconectar, se
   // manda el de esta pestaña, no lo que otra pestaña haya guardado mientras tanto (Requirement 2.8).
   const modeRef = useRef<RadarMode | null>(null);
+  // "Reintentar" la lista usa la misma función que el cambio de lista; vive dentro del efecto, junto al cliente.
+  const sendWatchlistRef = useRef<() => Promise<void>>(() => Promise.resolve());
   // El modo con que se dibujó el flujo: si cambia, las filas del modo anterior se quitan.
   const shownModeRef = useRef<RadarMode | null>(null);
 
   useEffect(() => {
     let lastAnnouncedAt: number | null = null;
+    // Reenvía la Lista de vigilancia. Con los grupos llenos el servidor responde 429 y se queda con la
+    // anterior: el cambio ya está guardado en este navegador, y se avisa (Requirement 10.13).
+    const sendWatchlist = async (target: RadarClient) => {
+      const result = await target.update({ watchlist: watchlistStore.get() });
+      if (result.status === 'ok') setListBlocked(null);
+      else if (result.status === 'rejected') setListBlocked(result.body);
+    };
+    sendWatchlistRef.current = () => (clientRef.current ? sendWatchlist(clientRef.current) : Promise.resolve());
     const client = new RadarClient({
       // Las flores protegidas, el umbral y el modo guardados (Requirements 2.9, 6.6 y 7.3).
       // Mi lista vacía hace que el servidor use la Lista de ejemplo (Requirement 8.1).
@@ -134,6 +153,8 @@ export function RadarProvider({ children }: { children: ReactNode }) {
             modeRef.current = mode;
             setLastLiveEventAt(message.data.lastLiveEventAt);
             setSourceStatus(message.data.sourceStatus);
+            // Una sesión nueva se abrió con la lista guardada, así que ya no hay una lista pendiente (10.13).
+            if (message.event === 'ready') setListBlocked(null);
             break;
           }
         }
@@ -148,7 +169,7 @@ export function RadarProvider({ children }: { children: ReactNode }) {
       const key = JSON.stringify(next);
       if (key === sentDomains) return;
       sentDomains = key;
-      client.update({ myDomains: next });
+      void client.update({ myDomains: next });
     });
     // Si cambian las flores protegidas o el umbral, también desde otra pestaña, se reenvían (6.7 y 7.3).
     let sentWatchlist = JSON.stringify(watchlistStore.get());
@@ -156,13 +177,13 @@ export function RadarProvider({ children }: { children: ReactNode }) {
       const key = JSON.stringify(watchlistStore.get());
       if (key === sentWatchlist) return;
       sentWatchlist = key;
-      client.update({ watchlist: watchlistStore.get() });
+      void sendWatchlist(client);
     });
     let sentThreshold = thresholdStore.get();
     const unsubscribeThreshold = thresholdStore.subscribe(() => {
       if (thresholdStore.get() === sentThreshold) return;
       sentThreshold = thresholdStore.get();
-      client.update({ threshold: sentThreshold });
+      void client.update({ threshold: sentThreshold });
     });
     // pagehide: cerrar la pestaña o salir del sitio. pageshow "persisted": volver con el botón Atrás.
     const onHide = () => client.stop();
@@ -181,6 +202,14 @@ export function RadarProvider({ children }: { children: ReactNode }) {
       clientRef.current = null;
     };
   }, []);
+
+  // El aviso de "volviste" (Requirement 10.20) dura 5 segundos.
+  const returned = connection.returnedFromHidden;
+  useEffect(() => {
+    if (!returned) return;
+    const timer = setTimeout(() => clientRef.current?.dismissNotices(), RADAR_RETURN_NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [returned]);
 
   // Estables entre renders: RadarView las usa como dependencia de su espera de 300 ms.
   const setSearch = useCallback((q: string | null) => {
@@ -201,6 +230,13 @@ export function RadarProvider({ children }: { children: ReactNode }) {
     setAwaitingLive(true);
     setMode('demo');
   }, [setMode]);
+  const retryConnection = useCallback(() => clientRef.current?.retry(), []);
+  const restoreInitialAndRetry = useCallback(() => {
+    watchlistStore.set([...INITIAL_WATCHLIST]);
+    clientRef.current?.retry();
+  }, []);
+  const retryList = useCallback(() => void sendWatchlistRef.current(), []);
+  const dismissRecovered = useCallback(() => clientRef.current?.dismissNotices(), []);
   const fetchDetail = useCallback(
     (eventId: string): Promise<DetailResult> => clientRef.current?.fetchDetail(eventId) ?? Promise.resolve({ status: 'error' }),
     [],
@@ -221,7 +257,11 @@ export function RadarProvider({ children }: { children: ReactNode }) {
     setMode,
     acceptDemoOffer,
     awaitingLive,
-    dismissRecovered: () => setConnection((c) => ({ ...c, recoveredFromLoss: false })),
+    dismissRecovered,
+    listBlocked,
+    retryConnection,
+    restoreInitialAndRetry,
+    retryList,
     search,
     setSearch,
     fetchDetail,

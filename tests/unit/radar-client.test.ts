@@ -48,6 +48,9 @@ function setup(body: () => CreateSessionBody = () => BODY) {
 }
 const calls = (method: string, suffix = '') =>
   fetchMock.mock.calls.filter(([url, init]) => (init?.method ?? 'GET') === method && String(url).endsWith(suffix));
+/** Las peticiones que crean una sesión: la primera (POST) y las reconexiones (eplace, Requirement 10.15). */
+const creations = () =>
+  fetchMock.mock.calls.filter(([url, init]) => init?.method === 'POST' && /^\/api\/radar\/session(\/[^/]+\/replace)?$/.test(String(url)));
 const lastSource = () => FakeEventSource.all.at(-1)!;
 /** Deja correr las promesas pendientes (fetch y json simulados). */
 const flush = () => vi.advanceTimersByTimeAsync(0);
@@ -58,8 +61,9 @@ beforeEach(() => {
   sessionCount = 0;
   postStatus = 201;
   fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-    if (url === '/api/radar/session' && init?.method === 'POST') {
+    if ((url === '/api/radar/session' || /^\/api\/radar\/session\/[^/]+\/replace$/.test(url)) && init?.method === 'POST') {
       if (postStatus === 'network') throw new TypeError('Failed to fetch');
+      if (postStatus === 429) return Response.json({ reason: 'max_sessions' }, { status: 429 });
       if (postStatus !== 201) return Response.json({ error: 'invalid_watchlist' }, { status: postStatus });
       sessionCount += 1;
       return Response.json({ sessionId: `s${sessionCount}`, mode: 'demo', liveAvailable: false }, { status: 201 });
@@ -77,7 +81,7 @@ describe('cert-radar Requirement 1.9: conexión del navegador', () => {
     client.start();
     expect(last().state).toBe('connecting');
     await flush();
-    const [, init] = calls('POST', '/api/radar/session')[0];
+    const [, init] = creations()[0];
     expect(JSON.parse(String(init!.body))).toEqual(BODY);
     expect(lastSource().url).toBe('/api/radar/session/s1/stream');
     lastSource().emit('ready', { mode: 'demo', liveAvailable: false, sourceStatus: null, lastLiveEventAt: null });
@@ -93,16 +97,16 @@ describe('cert-radar Requirement 1.9: conexión del navegador', () => {
     expect(last().state).toBe('reconnecting');
     const expected = [1, 2, 4, 8, 16, 30, 30];
     for (const [i, seconds] of expected.entries()) {
-      expect(calls('POST', '/api/radar/session')).toHaveLength(i + 1);
+      expect(creations()).toHaveLength(i + 1);
       await vi.advanceTimersByTimeAsync(seconds * 1000 - 1);
-      expect(calls('POST', '/api/radar/session')).toHaveLength(i + 1);
+      expect(creations()).toHaveLength(i + 1);
       await vi.advanceTimersByTimeAsync(1);
     }
     expect(expected.map((_, i) => retryDelayMs(i) / 1000)).toEqual(expected);
     client.stop();
   });
 
-  it('Req 1.9: al reconectar crea una sesión nueva, vuelve a enviar las listas del momento y avisa que se perdieron hallazgos', async () => {
+  it('Req 1.9 y 10.15: al reconectar pide una sesión nueva con replace, vuelve a enviar las listas del momento y avisa que se perdieron hallazgos', async () => {
     let search: string | null = null;
     const { client, last } = setup(() => ({ ...BODY, search }));
     client.start();
@@ -115,7 +119,8 @@ describe('cert-radar Requirement 1.9: conexión del navegador', () => {
     expect(last().state).toBe('reconnecting');
     await vi.advanceTimersByTimeAsync(1000);
     expect(lastSource().url).toBe('/api/radar/session/s2/stream');
-    expect(JSON.parse(String(calls('POST', '/api/radar/session')[1][1]!.body)).search).toBe('paypal');
+    expect(creations()[1][0]).toBe('/api/radar/session/s1/replace');
+    expect(JSON.parse(String(creations()[1][1]!.body)).search).toBe('paypal');
     lastSource().emit('ready', { mode: 'demo', liveAvailable: false, sourceStatus: null, lastLiveEventAt: null });
     expect(last()).toMatchObject({ state: 'open', recoveredFromLoss: true });
     client.stop();
@@ -132,7 +137,7 @@ describe('cert-radar Requirement 1.9: conexión del navegador', () => {
     lastSource().emit('ready', { mode: 'demo', liveAvailable: false, sourceStatus: null, lastLiveEventAt: null });
     lastSource().fail();
     await vi.advanceTimersByTimeAsync(1000);
-    expect(calls('POST', '/api/radar/session')).toHaveLength(4);
+    expect(creations()).toHaveLength(4);
     client.stop();
   });
 
@@ -143,7 +148,7 @@ describe('cert-radar Requirement 1.9: conexión del navegador', () => {
     await flush();
     expect(last()).toMatchObject({ state: 'failed', failure: 'invalid_watchlist' });
     await vi.advanceTimersByTimeAsync(120_000);
-    expect(calls('POST', '/api/radar/session')).toHaveLength(1);
+    expect(creations()).toHaveLength(1);
     client.stop();
   });
 
@@ -204,7 +209,7 @@ describe('cert-radar Requirement 10.14: ping y cierre', () => {
     expect(init).toMatchObject({ method: 'DELETE', keepalive: true });
     source.fail();
     await vi.advanceTimersByTimeAsync(120_000);
-    expect(calls('POST', '/api/radar/session')).toHaveLength(1);
+    expect(creations()).toHaveLength(1);
     expect(calls('POST', '/ping')).toHaveLength(0);
   });
 
@@ -232,5 +237,129 @@ describe('cert-radar Requirements 4.1 y 4.3: filas del flujo', () => {
   it('Req 4.1: la hora se muestra en HH:MM:SS, en 24 horas', () => {
     expect(formatClock('2026-12-10T15:04:05.000Z', 'es')).toMatch(/^\d{2}:\d{2}:05$/);
     expect(formatClock('2026-12-10T15:04:05.000Z', 'en')).toMatch(/^\d{2}:\d{2}:05$/);
+  });
+});
+
+describe('cert-radar Requirements 10.11, 10.12, 10.13, 10.15 y 10.16: límites, desde el navegador', () => {
+  /** Que el próximo POST de creación responda 429 con ese cuerpo. */
+  const rejectNext = (body: unknown, headers: Record<string, string> = {}) => {
+    const original = fetchMock.getMockImplementation() as (url: string, init?: RequestInit) => Promise<Response>;
+    let used = false;
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (!used && init?.method === 'POST' && /^\/api\/radar\/session(\/[^/]+\/replace)?$/.test(url)) {
+        used = true;
+        return Response.json(body, { status: 429, headers });
+      }
+      return original(url, init);
+    });
+  };
+
+  it('Req 10.11: un 429 deja el estado "rechazada" con su motivo, y no reintenta sola aunque pase mucho tiempo', async () => {
+    rejectNext({ reason: 'max_sessions' });
+    const { client, last } = setup();
+    client.start();
+    await flush();
+    expect(last()).toMatchObject({ state: 'rejected', failure: 'rejected', reject: { reason: 'max_sessions' } });
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(creations()).toHaveLength(1);
+    expect(FakeEventSource.all).toHaveLength(0);
+    client.stop();
+  });
+
+  it('Req 10.11 y 10.16: "Reintentar" hace un POST nuevo, y al entrar se abre el stream', async () => {
+    rejectNext({ reason: 'max_sessions' });
+    const { client, last } = setup();
+    client.start();
+    await flush();
+    client.retry();
+    await flush();
+    expect(creations()).toHaveLength(2);
+    expect(last().state).toBe('connecting');
+    lastSource().emit('ready', { mode: 'demo', liveAvailable: false, sourceStatus: null, lastLiveEventAt: null });
+    expect(last()).toMatchObject({ state: 'open', reject: null });
+    client.stop();
+  });
+
+  it('Req 10.16: "Reintentar" no hace nada si la conexión no fue rechazada', async () => {
+    const { client } = setup();
+    client.start();
+    await flush();
+    client.retry();
+    await flush();
+    expect(creations()).toHaveLength(1);
+    client.stop();
+  });
+
+  it('Req 10.16: el 429 por cupo trae los segundos que faltan', async () => {
+    rejectNext({ reason: 'rate_limited', retryAfterS: 17 }, { 'Retry-After': '17' });
+    const { client, last } = setup();
+    client.start();
+    await flush();
+    expect(last().reject).toEqual({ reason: 'rate_limited', retryAfterS: 17, initialAvailable: false });
+    client.stop();
+  });
+
+  it('Req 10.12: el 429 de "max_groups" trae si se puede ofrecer la lista inicial', async () => {
+    rejectNext({ reason: 'max_groups', initialAvailable: true });
+    const { client, last } = setup();
+    client.start();
+    await flush();
+    expect(last().reject).toMatchObject({ reason: 'max_groups', initialAvailable: true });
+    client.stop();
+  });
+
+  it('Req 10.11: un 429 con un cuerpo ilegible se trata como radar lleno', async () => {
+    fetchMock.mockImplementationOnce(async () => new Response('no es json', { status: 429 }));
+    const { client, last } = setup();
+    client.start();
+    await flush();
+    expect(last().reject).toMatchObject({ reason: 'max_sessions' });
+    client.stop();
+  });
+
+  it('Req 10.15: la primera conexión es un POST normal; solo la reconexión usa replace, con la sesión que se perdió', async () => {
+    const { client } = setup();
+    client.start();
+    await flush();
+    expect(creations()[0][0]).toBe('/api/radar/session');
+    lastSource().emit('ready', { mode: 'demo', liveAvailable: false, sourceStatus: null, lastLiveEventAt: null });
+    lastSource().fail();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(creations()[1][0]).toBe('/api/radar/session/s1/replace');
+    // Si esa reconexión no llega al servidor, el siguiente intento sigue reemplazando la misma sesión.
+    lastSource().emit('ready', { mode: 'demo', liveAvailable: false, sourceStatus: null, lastLiveEventAt: null });
+    lastSource().fail();
+    postStatus = 'network';
+    // Esperas de 1 y 2 segundos.
+    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(creations().slice(2).map(([url]) => url)).toEqual(['/api/radar/session/s2/replace', '/api/radar/session/s2/replace']);
+    client.stop();
+  });
+
+  it('Req 10.13: un PUT de la lista que responde 429 se devuelve como "rechazado", con el motivo', async () => {
+    const { client } = setup();
+    client.start();
+    await flush();
+    lastSource().emit('ready', { mode: 'demo', liveAvailable: false, sourceStatus: null, lastLiveEventAt: null });
+    fetchMock.mockImplementationOnce(async () => Response.json({ reason: 'max_groups', initialAvailable: false }, { status: 429 }));
+    const result = await client.update({ watchlist: [{ brand: 'uno', officials: [] }] });
+    expect(result).toEqual({ status: 'rejected', body: { reason: 'max_groups', retryAfterS: undefined, initialAvailable: false } });
+    fetchMock.mockImplementationOnce(async () => new Response(null, { status: 204 }));
+    expect(await client.update({ threshold: 80 })).toEqual({ status: 'ok' });
+    client.stop();
+  });
+
+  it('Req 10.13: un PUT que responde 404 (la sesión ya no existe) se trata como un corte', async () => {
+    const { client, last } = setup();
+    client.start();
+    await flush();
+    lastSource().emit('ready', { mode: 'demo', liveAvailable: false, sourceStatus: null, lastLiveEventAt: null });
+    fetchMock.mockImplementationOnce(async () => new Response(null, { status: 404 }));
+    expect(await client.update({ threshold: 80 })).toEqual({ status: 'gone' });
+    expect(last().state).toBe('reconnecting');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(creations()[1][0]).toBe('/api/radar/session/s1/replace');
+    client.stop();
   });
 });

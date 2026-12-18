@@ -125,6 +125,10 @@ export const es = {
       ROTTEN: 'Los navegadores ya muestran una advertencia a los visitantes. Renuévalo de inmediato.',
       ERROR: 'Revisa que el dominio esté bien escrito y que el sitio funcione con HTTPS.',
     } satisfies Record<HealthStatus, string>,
+    radarTitle: 'Radar del jardín',
+    radarFullTitle: 'Cuando el radar está lleno',
+    radarFullBody:
+      'El radar admite un número fijo de pestañas a la vez, para que siga siendo rápido para todas las personas que lo usan. Cada pestaña con el Radar abierto ocupa un lugar, y ese lugar se libera cuando alguien cierra el Radar o lo deja oculto más de 5 minutos. Si ves el aviso, espera unos minutos y pulsa "Reintentar". También se puede llenar cuando muchas personas usan listas de flores protegidas distintas: en ese caso, "Usar la lista inicial" comparte el trabajo con las demás.',
     sampleTitle: 'Jardín de muestra',
     sampleNote: 'Ejemplo con datos simulados: así se ve un jardín con plantas en todos los estados.',
     sampleBadge: 'Ejemplo',
@@ -245,6 +249,7 @@ export const es = {
       demo: 'Invernadero (modo demo)',
       failed: 'No se pudo abrir el radar. Recarga la página para intentarlo de nuevo.',
       modeLabel: 'Modo del radar',
+      rejected: 'Sin conexión con el radar',
       lastLive: (time: string) => `Último certificado real: ${time}`,
     },
     offers: {
@@ -254,6 +259,15 @@ export const es = {
       toLive: 'Volver a En vivo',
     },
     lostFindings: 'Se recuperó la conexión. Los hallazgos del tiempo sin conexión no se recuperan.',
+    returned: 'El radar se pausó mientras no lo mirabas y ya se reconectó. Los hallazgos de ese tiempo no se recuperan',
+    capacity: {
+      full: 'El radar está lleno. Vuelve a intentarlo en unos minutos',
+      rateLimited: (seconds: number) => `Demasiadas conexiones seguidas. Vuelve a intentarlo en ${seconds} ${seconds === 1 ? 'segundo' : 'segundos'}`,
+      listFull: 'El radar está lleno: tus flores protegidas nuevas se guardaron, pero se aplicarán cuando haya lugar',
+      retry: 'Reintentar',
+      guide: 'Qué significa que el radar esté lleno',
+      useInitial: 'Usar la lista inicial',
+    },
     dismiss: 'Cerrar aviso',
     counters: {
       label: 'Contadores',

@@ -1,8 +1,9 @@
 import { RADAR_BODY_MAX_BYTES } from '@/lib/config/radar-limits';
 import { initialMode } from '@/lib/radar-shared/initial-mode';
 import { validateWatchlist } from '@/lib/radar-shared/watchlist';
-import type { CreateSessionResponse, EventDetailResponse, InvalidBody } from '@/types/radar';
+import type { CreateSessionResponse, EventDetailResponse, InvalidBody, RejectBody } from '@/types/radar';
 import { summarize, type RadarHub } from './hub';
+import { quotaKey } from './rate-limit';
 import type { RadarOutgoing } from './session';
 import { clearSessionCookie, createSessionSecret, readSessionSecrets, sessionCookie } from './session-cookie';
 import { parseCreateSessionBody, parseSearchBody, parseUpdateSessionBody } from './validate';
@@ -22,6 +23,12 @@ const json = (body: unknown, status: number, headers: Record<string, string> = {
   Response.json(body, { status, headers: { ...NO_STORE, ...headers } });
 
 const notFound = () => new Response(null, { status: 404, headers: NO_STORE });
+
+/**
+ * 429 con el motivo (Requirements 10.11, 10.12, 10.13 y 10.16). Con `rate_limited` lleva también
+ * `Retry-After`, con los segundos que faltan.
+ */
+const rejected = (body: RejectBody) => json(body, 429, body.retryAfterS === undefined ? {} : { 'Retry-After': String(body.retryAfterS) });
 
 /** Lee el cuerpo sin pasar de `max` bytes. Devuelve null si es más grande. */
 async function readBodyLimited(request: Request, max: number): Promise<string | null> {
@@ -44,8 +51,20 @@ async function readBodyLimited(request: Request, max: number): Promise<string | 
   return Buffer.concat(chunks).toString('utf8');
 }
 
-/** `POST /api/radar/session`: crea la sesión y pone su cookie. */
-export async function handleCreateSession(request: Request, hub: RadarHub): Promise<Response> {
+/**
+ * Crea una Conexión del Radar y pone su cookie. Es lo que hacen `POST /api/radar/session` y
+ * `POST /api/radar/session/[id]/replace` (la reconexión de una pestaña, Requirement 10.15).
+ *
+ * El orden es el del diseño: cupo por IP (10.16, que no se gasta si algo falla), validar las listas
+ * (10.10), descartar la sesión anterior de esa pestaña (10.15) y, con eso ya liberado, revisar los
+ * máximos de sesiones y de configuraciones (10.11 y 10.12). La saturación del servidor (10.18) llega
+ * en la tarea 22. El cupo por IP solo se anota cuando la sesión llegó a abrirse.
+ */
+async function createSession(request: Request, hub: RadarHub, replaceId: string | null): Promise<Response> {
+  const key = quotaKey(request.headers, hub.limits.trustProxy);
+  const quota = hub.checkIpQuota(key);
+  if (!quota.ok) return rejected({ reason: 'rate_limited', retryAfterS: quota.retryAfterS });
+
   const raw = await readBodyLimited(request, RADAR_BODY_MAX_BYTES);
   if (raw === null) return json({ error: 'invalid_body' } satisfies InvalidBody, 413);
   const parsed = parseCreateSessionBody(raw);
@@ -53,6 +72,20 @@ export async function handleCreateSession(request: Request, hub: RadarHub): Prom
   // Mismas reglas que la interfaz: marcas y Dominios oficiales normalizados (Requirement 10.10).
   const watchlist = validateWatchlist(parsed.body.watchlist);
   if (!watchlist.ok) return json({ error: 'invalid_watchlist' } satisfies InvalidBody, 400);
+
+  // Una pestaña ocupa un solo lugar: si trae la cookie de su sesión anterior, esa se descarta primero.
+  // Sin el secreto correcto no se descarta nada: conocer solo el `sessionId` público no alcanza (10.15).
+  let previous: string | null = null;
+  if (replaceId) {
+    const old = hub.authorize(replaceId, readSessionSecrets(request.headers.get('cookie')));
+    if (old) {
+      hub.closeSession(old.id);
+      previous = old.id;
+    }
+  }
+
+  const full = hub.checkCapacity(watchlist.watchlist);
+  if (full) return rejected(full);
 
   const secret = createSessionSecret();
   const session = hub.openSession(initialMode(hub.liveAvailable, parsed.body.savedMode), secret, {
@@ -62,10 +95,24 @@ export async function handleCreateSession(request: Request, hub: RadarHub): Prom
   });
   // Al reconectar, la sesión nueva sigue con la búsqueda que había (Requirement 1.9).
   if (parsed.body.search !== null) session.setSearch(parsed.body.search);
+  hub.recordIpCreation(key);
   const body: CreateSessionResponse = { sessionId: session.id, mode: session.mode, liveAvailable: hub.liveAvailable };
-  return json(body, 201, { 'Set-Cookie': sessionCookie(session.id, secret) });
+  const headers = new Headers({ ...NO_STORE, 'Content-Type': 'application/json' });
+  headers.append('Set-Cookie', sessionCookie(session.id, secret));
+  if (previous) headers.append('Set-Cookie', clearSessionCookie(previous));
+  return new Response(JSON.stringify(body), { status: 201, headers });
 }
 
+/** `POST /api/radar/session`: crea la sesión y pone su cookie. */
+export const handleCreateSession = (request: Request, hub: RadarHub): Promise<Response> => createSession(request, hub, null);
+
+/**
+ * `POST /api/radar/session/[id]/replace`: la reconexión de una pestaña (Requirements 1.9 y 10.15).
+ * Descarta la sesión anterior, si la cookie trae su secreto, y crea una nueva. Si la anterior ya no
+ * existe, simplemente crea la nueva.
+ */
+export const handleReplaceSession = (request: Request, oldSessionId: string, hub: RadarHub): Promise<Response> =>
+  createSession(request, hub, oldSessionId);
 /**
  * `PUT /api/radar/session/[id]`: el navegador vuelve a enviar lo que cambió: la Lista de vigilancia,
  * Mi lista, el umbral o el modo (Requirements 2.8, 6.7, 7.3 y 10.9). Se valida con las mismas reglas que al crear la
@@ -84,7 +131,13 @@ export async function handleUpdateSession(request: Request, sessionId: string, h
   // Primero se valida todo; si algo no es válido, la sesión no cambia nada.
   const normalized = watchlist ? validateWatchlist(watchlist) : null;
   if (normalized && !normalized.ok) return json({ error: 'invalid_watchlist' } satisfies InvalidBody, 400);
-  if (normalized?.ok) hub.updateWatchlist(session.id, normalized.watchlist);
+  // Si la lista nueva crearía una configuración por encima del máximo, la sesión sigue con la anterior
+  // y no cambia nada más; el navegador ya guardó la lista y lo avisa (Requirement 10.13).
+  if (normalized?.ok) {
+    const full = hub.checkWatchlistChange(session.id, normalized.watchlist);
+    if (full) return rejected(full);
+    hub.updateWatchlist(session.id, normalized.watchlist);
+  }
   if (myDomains) hub.updateMyDomains(session.id, myDomains);
   if (threshold !== undefined) hub.updateThreshold(session.id, threshold);
   if (mode !== undefined) hub.updateMode(session.id, mode);

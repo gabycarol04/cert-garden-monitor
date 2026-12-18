@@ -178,7 +178,7 @@ El Radar (spec `cert-radar`) se construye por tareas. Por ahora existen sus piez
 ```mermaid
 flowchart LR
   RL["lib/config/radar-limits.ts<br/>límites fijos + readRadarEnvLimits(env)"]
-  ENV[("Variables opcionales<br/>CT_SOURCE_URL, RADAR_MAX_SESSIONS, RADAR_MAX_GROUPS,<br/>RADAR_SESSIONS_PER_IP_PER_MIN, RADAR_DEMO_RATE")]
+  ENV[("Variables opcionales<br/>CT_SOURCE_URL, RADAR_MAX_SESSIONS, RADAR_MAX_GROUPS,<br/>RADAR_SESSIONS_PER_IP_PER_MIN, RADAR_TRUST_PROXY, RADAR_DEMO_RATE")]
   T["types/radar.ts<br/>Eventos, Hallazgos, contadores,<br/>mensajes del stream y peticiones"]
   ENV -. "solo el servidor las lee" .-> RL
   RL --> F["(tareas siguientes)<br/>servidor e interfaz del Radar"]
@@ -206,10 +206,12 @@ flowchart LR
     H-->>B: match (≤ 20/s) y counters.matchesLastMinute
     B->>S: GET /session/<id>/event/<eventId> (detalle; 410 si ya no está)
     B->>S: POST /session/<id>/ping (renueva la cookie)
+    B->>S: POST /session/<id>/replace (reconexión tras perder la sesión; si no hay cupo, 429)
     B->>S: DELETE /session/<id> (cierra y borra la cookie)
   ```
 
-  - **Cookie de sesión (`session-cookie.ts`):** al crear la sesión, el servidor manda un secreto aleatorio de 128 bits en la cookie `cgm_radar`, que es `HttpOnly`, `Secure` y `SameSite=Strict`, y vale solo para la ruta de esa sesión. Las URLs llevan el identificador público, que sin la cookie no sirve: el stream, el ping, los `PUT`, el detalle y el `DELETE` responden 404. Así el secreto nunca queda en los registros de acceso.
+  - **Límites de capacidad (tarea 20):** antes de abrir una sesión, la API llama a `hub.checkCapacity`. Si no cabe, responde 429 con un motivo: `max_sessions` (radar lleno), `max_groups` (demasiadas configuraciones distintas de lista; avisa si se puede usar la lista inicial) o `rate_limited` (demasiadas sesiones seguidas desde la misma IP, con `Retry-After`). Una petición rechazada no gasta cupo. El cupo por IP lo lleva `lib/radar/rate-limit.ts` (ventana de 60 s); con `RADAR_TRUST_PROXY=true` usa la última IP de `X-Forwarded-For`. Un cambio de lista (PUT) que no cabe se rechaza entero. Una sesión sin ninguna petición válida durante 60 s se cierra: una limpieza cada 10 s revisa `lastSeenAt`.
+  - **Pestañas ocultas (tarea 21):** el navegador cierra su sesión (DELETE) si la pestaña lleva 5 minutos oculta y la reabre sin espera al volver, con un aviso de 5 s ("Volviste…"). Si se pierde la sesión, reconecta con `POST /session/<id>/replace`. En el cliente, el estado `rejected` muestra `RejectedNotice` (con "Reintentar" manual, enlace a `/guia#radar-lleno` y nunca el Modo demo), `ListFullNotice` para la lista y `ReturnedNotice` para el regreso; la barra de estado dice "Sin conexión con el radar".  - **Cookie de sesión (`session-cookie.ts`):** al crear la sesión, el servidor manda un secreto aleatorio de 128 bits en la cookie `cgm_radar`, que es `HttpOnly`, `Secure` y `SameSite=Strict`, y vale solo para la ruta de esa sesión. Las URLs llevan el identificador público, que sin la cookie no sirve: el stream, el ping, los `PUT`, el detalle y el `DELETE` responden 404. Así el secreto nunca queda en los registros de acceso.
   - **Stream SSE:** sale sin compresión (`Cache-Control: no-cache, no-transform`) y empieza con 2 KB de relleno para Safari. Si el navegador lo cierra, la sesión se borra en el acto. Si una sesión no conecta su stream en 10 segundos, también se borra.
   - **Validación (`validate.ts`):** la forma y los límites de cantidad de las listas, Mi lista con las reglas del MVP (`parseTarget` y como máximo 50 dominios), el umbral (50 a 95, de 5 en 5, con `radar-shared/threshold.ts`), el modo y la búsqueda (3 a 100 caracteres). Un cuerpo de más de 384 KB recibe 413. El `PUT` acepta la Lista de vigilancia, Mi lista y el umbral; valida todo antes de aplicar, y una lista nueva cambia la sesión de grupo y vale para los certificados que llegan desde ese momento.
   - **Modo inicial (`radar-shared/initial-mode.ts`):** sin Fuente CT, la sesión es siempre en Modo demo.
@@ -365,4 +367,4 @@ Los resultados de las revisiones no se guardan: viven en memoria mientras la pes
 
 ---
 
-Última actualización: 2026-12-13 — Radar, tarea 19: fuente CT en vivo (`CertStreamSource`, `CT_SOURCE_URL`, servidor CertStream opcional), modo por sesión (`PUT` con `mode`, mensaje `status` con el modo y el estado de la fuente), selector de modo (`cgm.radar.mode`) y ofrecimientos
+Última actualización: 2026-12-13 — Radar, tareas 20 y 21: límites de sesiones, configuraciones y cupo por IP (429), ruta `replace`, cierre de sesiones sin señal a los 60 s, pestañas ocultas y avisos nuevos.

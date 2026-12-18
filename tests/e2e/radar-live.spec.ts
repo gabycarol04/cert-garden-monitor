@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 
 // cert-radar, tarea 19.2: modo por sesión, estado de la Fuente CT en vivo y ofrecimientos.
 //
@@ -64,13 +64,16 @@ async function fakeServer(page: Page, initial: Partial<FakeServer> = {}): Promis
       await emit(page, 'status', statusMessage(server));
     }
   });
-  await page.route('**/api/radar/session', (route) => {
+  const create = (route: Route) => {
     const body = route.request().postDataJSON() as { savedMode: Mode | null };
     server.posts.push(body);
     // Igual que el servidor real: el modo guardado, o "En vivo" si nunca se eligió (Req 2.9).
     server.mode = body.savedMode ?? 'live';
     return route.fulfill({ status: 201, json: { sessionId: 'fake', mode: server.mode, liveAvailable: true } });
-  });
+  };
+  await page.route('**/api/radar/session', create);
+  // Reconectar tras perder la sesión usa la ruta "replace" (Req 10.x): crea una sesión igual que el POST normal.
+  await page.route('**/api/radar/session/fake/replace', create);
   return server;
 }
 

@@ -123,6 +123,10 @@ export const en: Dictionary = {
       ROTTEN: 'Browsers already show a warning to visitors. Renew it right away.',
       ERROR: 'Check that the domain is spelled correctly and that the site works over HTTPS.',
     },
+    radarTitle: 'Garden radar',
+    radarFullTitle: 'When the radar is full',
+    radarFullBody:
+      'The radar accepts a fixed number of tabs at a time, so it stays fast for everyone who uses it. Each tab with the Radar open takes one spot, and the spot is freed when someone closes the Radar or leaves it hidden for more than 5 minutes. If you see the notice, wait a few minutes and press "Retry". It can also fill up when many people use different protected flower lists: in that case, "Use the initial list" shares the work with the others.',
     sampleTitle: 'Sample garden',
     sampleNote: 'Example with simulated data: this is what a garden with plants in every state looks like.',
     sampleBadge: 'Example',
@@ -242,6 +246,7 @@ export const en: Dictionary = {
       demo: 'Greenhouse (demo mode)',
       failed: 'The radar could not be opened. Reload the page to try again.',
       modeLabel: 'Radar mode',
+      rejected: 'Not connected to the radar',
       lastLive: (time: string) => `Last real certificate: ${time}`,
     },
     offers: {
@@ -251,6 +256,15 @@ export const en: Dictionary = {
       toLive: 'Go back to Live',
     },
     lostFindings: 'The connection is back. Findings from the time without connection cannot be recovered.',
+    returned: "The radar paused while you were away and has reconnected. Findings from that time can't be recovered",
+    capacity: {
+      full: 'The radar is full. Try again in a few minutes',
+      rateLimited: (seconds: number) => `Too many connections in a row. Try again in ${seconds} ${seconds === 1 ? 'second' : 'seconds'}`,
+      listFull: "The radar is full: your new protected flowers were saved, but they'll apply when there's room",
+      retry: 'Retry',
+      guide: 'What a full radar means',
+      useInitial: 'Use the initial list',
+    },
     dismiss: 'Close notice',
     counters: {
       label: 'Counters',

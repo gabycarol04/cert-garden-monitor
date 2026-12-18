@@ -25,6 +25,13 @@ class FakeSource implements CtSource {
 
 let hub: RadarHub;
 let source: FakeSource;
+/** Avanza el reloj mandando una señal de vida cada 10 s, como el ping del navegador (Requirement 10.14). */
+function advanceAlive(sessions: { lastSeenAt: number }[], ms: number) {
+  for (let t = 0; t < ms; t += 10_000) {
+    vi.advanceTimersByTime(Math.min(10_000, ms - t));
+    for (const s of sessions) s.lastSeenAt = Date.now();
+  }
+}
 beforeEach(() => {
   vi.useFakeTimers({ now: START });
   source = new FakeSource();
@@ -63,7 +70,7 @@ describe('cert-radar Requirements 5.9 y 12.12: tope de coincidencias y contador 
     vi.advanceTimersByTime(1000);
     expect(s.lastCounters()!.matchesLastMinute).toBe(80);
     // Pasado un minuto, las coincidencias viejas salen del contador.
-    vi.advanceTimersByTime(60_000);
+    advanceAlive([s.session], 60_000);
     expect(s.lastCounters()!.matchesLastMinute).toBe(0);
   });
 

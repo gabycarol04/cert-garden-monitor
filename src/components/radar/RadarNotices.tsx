@@ -123,3 +123,85 @@ export function SourceOffer() {
     </div>
   );
 }
+
+const noticeButton =
+  'inline-flex min-h-11 items-center rounded-lg border border-stone-400 bg-white px-4 font-medium hover:bg-stone-100 dark:border-stone-500 dark:bg-stone-900 dark:hover:bg-stone-800';
+
+/**
+ * Aviso cuando el servidor no abrió la conexión (cert-radar, Requirements 10.11, 10.12, 10.16 y 10.18):
+ * radar lleno, demasiadas conexiones seguidas o servidor saturado. Nunca ofrece el Modo demo, porque
+ * en el servidor ocupa un lugar igual que "En vivo". No reintenta solo: "Reintentar" hace un `POST`
+ * nuevo cuando el usuario lo pide, para no gastar el cupo por IP. "Usar la lista inicial" solo se
+ * ofrece cuando esa configuración ya está en uso, porque si no, también se rechazaría.
+ */
+export function RejectedNotice() {
+  const { t } = useI18n();
+  const { connection, retryConnection, restoreInitialAndRetry } = useRadar();
+  const { reject } = connection;
+  if (connection.state !== 'rejected' || !reject) return null;
+  const c = t.radar.capacity;
+  const text = reject.reason === 'rate_limited' ? c.rateLimited(reject.retryAfterS ?? 60) : c.full;
+  const full = reject.reason !== 'rate_limited';
+  return (
+    <div role="alert" data-testid="radar-rejected" data-reason={reject.reason} className={`${box} flex flex-col gap-3 border-stone-400 bg-stone-100 dark:border-stone-500 dark:bg-stone-800`}>
+      <p className="flex items-start gap-3">
+        <Info className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+        <span>{text}</span>
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" onClick={retryConnection} className={noticeButton}>
+          {c.retry}
+        </button>
+        {reject.reason === 'max_groups' && reject.initialAvailable && (
+          <button type="button" onClick={restoreInitialAndRetry} className={noticeButton}>
+            {c.useInitial}
+          </button>
+        )}
+        {full && (
+          <Link href="/guia#radar-lleno" className="font-medium text-emerald-800 underline underline-offset-4 dark:text-emerald-300">
+            {c.guide}
+          </Link>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Aviso de que la Lista de vigilancia nueva se guardó pero todavía no se aplica, porque los grupos
+ * del servidor están llenos (cert-radar, Requirement 10.13). El servidor sigue con la lista anterior.
+ */
+export function ListFullNotice() {
+  const { t } = useI18n();
+  const { listBlocked, retryList, connection } = useRadar();
+  if (!listBlocked || connection.state !== 'open') return null;
+  return (
+    <div role="status" data-testid="radar-list-full" className={`${box} flex flex-wrap items-center gap-3 border-stone-400 bg-stone-100 dark:border-stone-500 dark:bg-stone-800`}>
+      <Info className="size-5 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 flex-1">{t.radar.capacity.listFull}</span>
+      <button type="button" onClick={retryList} className={noticeButton}>
+        {t.radar.capacity.retry}
+      </button>
+    </div>
+  );
+}
+
+/**
+ * Aviso de 5 segundos al volver de una pestaña oculta más de 5 minutos (cert-radar, Requirement 10.20).
+ * Va en una región `aria-live="polite"`, para que los lectores de pantalla lo anuncien, y reemplaza al
+ * aviso del Requirement 1.9, así no aparecen dos seguidos.
+ */
+export function ReturnedNotice() {
+  const { t } = useI18n();
+  const { connection } = useRadar();
+  return (
+    <div role="status" aria-live="polite" data-testid="radar-returned">
+      {connection.returnedFromHidden && (
+        <p className={`${box} flex items-start gap-3 border-stone-300 bg-stone-100 dark:border-stone-700 dark:bg-stone-800`}>
+          <Info className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+          <span>{t.radar.returned}</span>
+        </p>
+      )}
+    </div>
+  );
+}
