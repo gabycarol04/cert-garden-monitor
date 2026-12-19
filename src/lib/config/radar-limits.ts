@@ -108,6 +108,8 @@ export const RADAR_RECOVER_S = 10;
 export const RADAR_INPUT_QUEUE = 1000;
 /** Tiempo máximo que el servidor analiza seguido antes de ceder el turno; lo que sigue espera en la cola de entrada. */
 export const RADAR_DRAIN_BUDGET_MS = 20;
+/** Un Evento grande se analiza por partes de este tamaño como máximo, cediendo el control entre una y otra (Requirement 7.6). */
+export const RADAR_ANALYSIS_SLICE_MS = 10;
 /** Cada cuántos segundos se escribe el log de descartes por capacidad (Requirement 10.21). */
 export const RADAR_CAPACITY_LOG_S = 60;
 

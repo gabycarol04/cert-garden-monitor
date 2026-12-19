@@ -48,10 +48,13 @@ function containsBrand(text: string, brand: string): boolean {
 /** (a) Marca contenida. `partial`: solo dentro de una palabra más larga (peso reducido). */
 export function containedSignal(d: PreparedDomain, b: Brand): Reason | null {
   let partial = false;
+  const anywhere = b.brand.length >= CONTAINED_ANYWHERE_MIN;
   for (const label of d.labels) {
     if (label.idn) continue;
     if (label.maskedWords.includes(b.brand)) return { code: 'contained', brand: b.brand, partial: false };
-    if (containsBrand(label.masked, b.brand)) partial = true;
+    // Igual que containsBrand(label.masked, ...), pero con las palabras que la etiqueta ya trae separadas.
+    const { masked } = label;
+    if (masked.startsWith(b.brand) || masked.endsWith(b.brand) || (anywhere && masked.includes(b.brand))) partial = true;
   }
   return partial ? { code: 'contained', brand: b.brand, partial: true } : null;
 }
@@ -84,10 +87,15 @@ export function substitutionSignal(d: PreparedDomain, b: Brand): Reason | null {
  */
 export function typoSignal(d: PreparedDomain, b: Brand): Reason | null {
   if (b.brand.length < TYPO_MIN_BRAND) return null;
+  const length = b.brand.length;
   for (const label of d.labels) {
     if (label.idn) continue;
-    for (const unit of [label.masked, ...label.maskedWords]) {
-      if (isOneEditAway(unit, b.brand) && !containsBrand(unit, b.brand)) return { code: 'typo', word: unit };
+    // Descarte rápido: a distancia 1 el largo difiere en 1 como máximo (isOneEditAway lo vuelve a revisar).
+    if (Math.abs(label.masked.length - length) <= 1 && isOneEditAway(label.masked, b.brand) && !containsBrand(label.masked, b.brand)) return { code: 'typo', word: label.masked };
+    const words = label.maskedWords;
+    for (let i = 0; i < words.length; i++) {
+      const unit = words[i];
+      if (Math.abs(unit.length - length) <= 1 && isOneEditAway(unit, b.brand) && !containsBrand(unit, b.brand)) return { code: 'typo', word: unit };
     }
   }
   return null;
@@ -109,20 +117,28 @@ export function idnSignal(d: PreparedDomain, b: Brand): Reason | null {
  * separada por guiones.
  */
 export function deceptionSignal(d: PreparedDomain): Reason | null {
-  for (const label of d.labels) {
+  // No depende de la marca: se calcula una sola vez por dominio.
+  if (d.deception !== undefined) return d.deception;
+  let result: Reason | null = null;
+  search: for (const label of d.labels) {
     for (const word of DECEPTION_WORDS) {
       const found = WHOLE_WORD_ONLY.has(word) ? label.words.includes(word) : label.text.includes(DECEPTION_STEMS[word] ?? word);
-      if (found) return { code: 'deception', word };
+      if (found) {
+        result = { code: 'deception', word };
+        break search;
+      }
     }
   }
-  return null;
+  d.deception = result;
+  return result;
 }
 
 /** (f) Estructura anómala: 4 o más etiquetas antes del Dominio registrado, o 3 o más guiones en una etiqueta. */
 export function structureSignal(d: PreparedDomain): Reason | null {
+  // No depende de la marca: se calcula una sola vez por dominio.
+  if (d.structure !== undefined) return d.structure;
   const texts = d.labels.map((l) => l.text);
   const { manyLabels, manyHyphens } = hasAnomalousStructure(texts.slice(0, -1), texts.slice(-1));
-  if (manyLabels) return { code: 'structure', kind: 'many_labels' };
-  if (manyHyphens) return { code: 'structure', kind: 'many_hyphens' };
-  return null;
+  d.structure = manyLabels ? { code: 'structure', kind: 'many_labels' } : manyHyphens ? { code: 'structure', kind: 'many_hyphens' } : null;
+  return d.structure;
 }

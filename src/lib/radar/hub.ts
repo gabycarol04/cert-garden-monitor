@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import {
+  RADAR_ANALYSIS_SLICE_MS,
   RADAR_CAPACITY_LOG_S,
   RADAR_COUNTER_WINDOW_S,
   RADAR_DRAIN_BUDGET_MS,
@@ -19,8 +20,8 @@ import { INITIAL_WATCHLIST } from '@/lib/radar-shared/initial-watchlist';
 import type { Counters, EventSummary, Finding, RadarEvent, RadarMode, RejectBody, SourceStatus, StatusMessage, WatchlistEntry } from '@/types/radar';
 import { toDisplayDomain } from './detect/display';
 import { findEmission } from './detect/emission';
-import { prepareEvent, type PreparedDomain } from './detect/prepare';
-import { bestSuspicion, compileWatchlist, isSuspicious, type CompiledBrand, type Suspicion } from './detect/score';
+import { prepareEvent } from './detect/prepare';
+import { compileWatchlist, EventScorer, isSuspicious, type CompiledBrand, type Suspicion } from './detect/score';
 import { LoadMonitor } from './load';
 import { createRadarLogger, type RadarLogger } from './log';
 import { SessionRateLimiter, type QuotaResult } from './rate-limit';
@@ -185,6 +186,10 @@ export class RadarHub {
   private drainScheduled = false;
   /** Tiempo de análisis gastado desde la última vez que el servidor cedió el turno. */
   private spentMs = 0;
+  /** El Evento que se está analizando por partes, si cedió el control a la mitad. */
+  private current: Generator<void> | null = null;
+  /** Cuándo empezó la parte en curso; el análisis cede el control al pasar RADAR_ANALYSIS_SLICE_MS. */
+  private sliceStart = 0;
   /** Descartados por capacidad: en el minuto en curso y desde que arrancó el proceso (Requirement 10.21). */
   private droppedThisMinute = 0;
   private droppedTotal = 0;
@@ -560,15 +565,28 @@ export class RadarHub {
   private drain(): void {
     if (this.draining) return;
     this.draining = true;
-    const clock = this.deps.busyClock ?? (() => performance.now());
+    const clock = this.clock;
     try {
-      while (this.queueHead < this.queue.length) {
-        const item = this.queue[this.queueHead++];
+      while (this.current || this.queueHead < this.queue.length) {
+        this.current ??= this.analyze(this.queue[this.queueHead++]);
         const t0 = clock();
-        this.analyze(item);
+        this.sliceStart = t0;
+        let step: IteratorResult<void>;
+        try {
+          step = this.current.next();
+        } catch (error) {
+          this.current = null;
+          throw error;
+        }
         const cost = clock() - t0;
         this.load.addBusy(cost);
         this.spentMs += cost;
+        // Un Evento grande cede el control entre una parte y otra (Requirement 7.6): sigue después.
+        if (!step.done) {
+          this.yieldTurn();
+          break;
+        }
+        this.current = null;
         if (this.spentMs >= RADAR_DRAIN_BUDGET_MS) {
           this.yieldTurn();
           break;
@@ -601,8 +619,17 @@ export class RadarHub {
     if (!session.sendFinding(finding)) this.closeSession(session.id);
   }
 
-  private analyze({ kind, subscribers, counters, event }: QueuedEvent): void {
-    const now = this.deps.now();
+  private get clock(): () => number {
+    return this.deps.busyClock ?? (() => performance.now());
+  }
+
+  /**
+   * Analiza un Evento y lo reparte a las sesiones. Es un generador: el cálculo de la sospecha de un Evento grande
+   * se hace por partes de RADAR_ANALYSIS_SLICE_MS, y entre una y otra el servidor atiende todo lo demás, así que
+   * un solo Evento nunca lo bloquea más de ese tiempo (Requirement 7.6). Un Evento chico termina en el primer paso.
+   */
+  private *analyze({ kind, subscribers, counters, event }: QueuedEvent): Generator<void> {
+    let now = this.deps.now();
     const level = this.load.level;
     counters.add(now);
     this.events.put(event);
@@ -610,13 +637,15 @@ export class RadarHub {
     const mode = modeOfKind(kind);
     let summary: EventSummary | null = null;
     // El trabajo común se hace una vez por Evento, y el puntaje una vez por grupo (Requirement 7.6).
-    let prepared: PreparedDomain[] | null = null;
+    let scorer: EventScorer | null = null;
+    const shouldYield = () => this.clock() - this.sliceStart >= RADAR_ANALYSIS_SLICE_MS;
     const byGroup = new Map<string, Suspicion | null>();
     let display: Map<string, string> | null = null;
     for (const id of subscribers) {
       const session = this.sessions.get(id);
       // Una sesión pendiente de la fuente en vivo, pero en Modo demo, no recibe sus Eventos.
       if (!session?.attached || session.mode !== mode) continue;
+      now = this.deps.now();
       // Búsqueda (Requirements 5.1 y 5.9): se busca en todos los Eventos, no solo en la muestra.
       const matched = session.matchesSearch(event.domains);
       const sendMatch = () => {
@@ -640,8 +669,9 @@ export class RadarHub {
       if (session.groupKey) {
         let suspicion = byGroup.get(session.groupKey);
         if (suspicion === undefined) {
-          prepared ??= prepareEvent(event.domains);
-          suspicion = bestSuspicion(prepared, this.groups.get(session.groupKey)!.brands);
+          // La preparación y los candidatos de cada marca se comparten entre todos los grupos del Evento.
+          scorer ??= new EventScorer(prepareEvent(event.domains));
+          suspicion = yield* scorer.best(this.groups.get(session.groupKey)!.brands, shouldYield);
           byGroup.set(session.groupKey, suspicion);
         }
         if (suspicion && isSuspicious(suspicion.score, session.config.threshold)) {
