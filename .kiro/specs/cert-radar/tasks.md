@@ -415,7 +415,7 @@
 
 ## Fase 11: modo degradado
 
-- [ ] 22. Modo degradado y descartes por capacidad
+- [x] 22. Modo degradado y descartes por capacidad
   - `src/lib/radar/load.ts`:
     - nivel 1 con 70 % de carga y nivel 2 con 85 %, durante 3 s, y salida tras 10 s por debajo;
     - un texto para cada nivel;

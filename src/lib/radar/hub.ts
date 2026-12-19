@@ -1,9 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import {
+  RADAR_CAPACITY_LOG_S,
   RADAR_COUNTER_WINDOW_S,
+  RADAR_DRAIN_BUDGET_MS,
   RADAR_ENV_DEFAULTS,
   RADAR_HEARTBEAT_MS,
+  RADAR_INPUT_QUEUE,
   RADAR_SERVER_EVENTS,
   RADAR_SESSION_TTL_MS,
   RADAR_SOURCE_IDLE_CLOSE_MS,
@@ -18,6 +21,7 @@ import { toDisplayDomain } from './detect/display';
 import { findEmission } from './detect/emission';
 import { prepareEvent, type PreparedDomain } from './detect/prepare';
 import { bestSuspicion, compileWatchlist, isSuspicious, type CompiledBrand, type Suspicion } from './detect/score';
+import { LoadMonitor } from './load';
 import { createRadarLogger, type RadarLogger } from './log';
 import { SessionRateLimiter, type QuotaResult } from './rate-limit';
 import { secretsMatch } from './session-cookie';
@@ -85,6 +89,10 @@ export function summarize(event: RadarEvent): EventSummary {
   };
 }
 
+/** El setImmediate real, guardado al cargar el módulo: los relojes simulados de las pruebas no lo reemplazan. */
+const nativeSetImmediate = setImmediate;
+const realSetImmediate = (run: () => void): void => void nativeSetImmediate(run);
+
 const sourceKindOf = (mode: RadarMode): SourceKind => (mode === 'live' ? 'certstream' : 'demo');
 const modeOfKind = (kind: SourceKind): RadarMode => (kind === 'certstream' ? 'live' : 'demo');
 
@@ -129,6 +137,18 @@ export interface RadarHubDeps {
   liveAvailable: boolean;
   /** Los máximos; lo que no se indique usa el valor por defecto. */
   limits?: Partial<RadarHubLimits>;
+  /** Reloj de alta resolución para medir el tiempo de análisis, en milisegundos (Requirement 10.17). */
+  busyClock?: () => number;
+  /** Cede el turno al resto del servidor antes de seguir con la cola de entrada. */
+  schedule?: (run: () => void) => void;
+}
+
+/** Un Evento que espera a ser analizado (Requirement 10.21). */
+interface QueuedEvent {
+  kind: SourceKind;
+  subscribers: ReadonlySet<string>;
+  counters: CounterWindow;
+  event: RadarEvent;
 }
 
 /**
@@ -155,6 +175,20 @@ export class RadarHub {
   private readonly idleTimers = new Map<SourceKind, ReturnType<typeof setTimeout>>();
   readonly limits: RadarHubLimits;
   private readonly rateLimiter: SessionRateLimiter;
+  /** Carga y niveles del modo degradado (Requirements 10.17 y 10.18). */
+  readonly load = new LoadMonitor();
+  private announcedLevel = 0;
+  /** Eventos que esperan a ser analizados, hasta RADAR_INPUT_QUEUE (Requirement 10.21). */
+  private queue: QueuedEvent[] = [];
+  private queueHead = 0;
+  private draining = false;
+  private drainScheduled = false;
+  /** Tiempo de análisis gastado desde la última vez que el servidor cedió el turno. */
+  private spentMs = 0;
+  /** Descartados por capacidad: en el minuto en curso y desde que arrancó el proceso (Requirement 10.21). */
+  private droppedThisMinute = 0;
+  private droppedTotal = 0;
+  private logSeconds = 0;
 
   constructor(private readonly deps: RadarHubDeps) {
     this.limits = { ...DEFAULT_HUB_LIMITS, ...deps.limits };
@@ -163,6 +197,16 @@ export class RadarHub {
 
   get liveAvailable(): boolean {
     return this.deps.liveAvailable;
+  }
+
+  /**
+   * Si el servidor está saturado y no acepta Conexiones del Radar nuevas (Requirement 10.18). Cada
+   * rechazo se anota en el log, solo con cifras.
+   */
+  checkOverload(): RejectBody | null {
+    if (!this.load.overloaded) return null;
+    this.deps.log('radar_overloaded_reject', { load_pct: Math.round(this.load.lastPct), sessions: this.sessions.size });
+    return { reason: 'overloaded' };
   }
 
   /**
@@ -240,13 +284,15 @@ export class RadarHub {
    * Conecta el stream de una sesión y le manda `ready`. Devuelve false si la sesión no existe o ya
    * tiene un stream. `onEnd` se llama cuando el servidor cierra la sesión.
    */
-  attach(sessionId: string, sink: RadarSink, onEnd?: () => void): boolean {
+  attach(sessionId: string, sink: RadarSink, onEnd?: () => void, backedUp?: () => boolean): boolean {
     const session = this.sessions.get(sessionId);
     if (!session || session.attached) return false;
-    session.attach(sink, onEnd);
+    session.attach(sink, onEnd, backedUp);
     if (session.attachTimer) clearTimeout(session.attachTimer);
     session.attachTimer = null;
     session.send('ready', { mode: session.mode, liveAvailable: this.deps.liveAvailable, sourceStatus: this.liveStatus, lastLiveEventAt: this.lastLiveEventAt });
+    // Si el servidor ya está en un nivel de pausa, la sesión nueva lo sabe desde el principio (Requirement 10.17).
+    if (this.load.level > 0) session.send('status', this.statusFor(session));
     return true;
   }
 
@@ -341,7 +387,7 @@ export class RadarHub {
     this.channels.set(kind, channel);
     const counters = this.countersOf(kind);
     channel.source.start({
-      onEvent: (event) => this.onEvent(kind, channel.sessions, counters, event),
+      onEvent: (event) => this.enqueue({ kind, subscribers: channel.sessions, counters, event }),
       onStatus: (status) => this.onSourceStatus(kind, status),
       onDiscard: () => {
         counters.discarded += 1;
@@ -383,7 +429,7 @@ export class RadarHub {
 
   /** Lo que se le cuenta a una sesión sobre la fuente en vivo (Requirements 1.5, 2.4 y 2.7). */
   private statusFor(session: RadarSession): StatusMessage {
-    return { mode: session.mode, sourceStatus: this.liveStatus, lastLiveEventAt: this.lastLiveEventAt, degraded: 0 };
+    return { mode: session.mode, sourceStatus: this.liveStatus, lastLiveEventAt: this.lastLiveEventAt, degraded: this.load.level };
   }
 
   /**
@@ -491,8 +537,73 @@ export class RadarHub {
     return true;
   }
 
-  private onEvent(kind: SourceKind, subscribers: ReadonlySet<string>, counters: CounterWindow, event: RadarEvent): void {
+  /**
+   * Un Evento llegó de una fuente (Requirements 10.17 y 10.21). Espera en la cola de entrada y se analiza
+   * enseguida, salvo que el servidor esté cediendo el turno porque ya analizó demasiado seguido. Si la
+   * cola ya tiene RADAR_INPUT_QUEUE Eventos, este se descarta sin analizarlo y se cuenta aparte.
+   */
+  private enqueue(item: QueuedEvent): void {
+    if (this.queue.length - this.queueHead >= RADAR_INPUT_QUEUE) {
+      item.counters.capacityDropped += 1;
+      this.droppedThisMinute += 1;
+      this.droppedTotal += 1;
+      return;
+    }
+    this.queue.push(item);
+    if (!this.drainScheduled) this.drain();
+  }
+
+  /**
+   * Analiza los Eventos en cola. Cuando el análisis ya gastó `RADAR_DRAIN_BUDGET_MS` sin ceder el turno,
+   * lo que sigue espera en la cola hasta que el servidor atienda lo demás (Requirement 10.21).
+   */
+  private drain(): void {
+    if (this.draining) return;
+    this.draining = true;
+    const clock = this.deps.busyClock ?? (() => performance.now());
+    try {
+      while (this.queueHead < this.queue.length) {
+        const item = this.queue[this.queueHead++];
+        const t0 = clock();
+        this.analyze(item);
+        const cost = clock() - t0;
+        this.load.addBusy(cost);
+        this.spentMs += cost;
+        if (this.spentMs >= RADAR_DRAIN_BUDGET_MS) {
+          this.yieldTurn();
+          break;
+        }
+      }
+    } finally {
+      this.draining = false;
+      if (this.queueHead >= this.queue.length) {
+        this.queue = [];
+        this.queueHead = 0;
+      } else if (this.queueHead > 512) {
+        this.queue = this.queue.slice(this.queueHead);
+        this.queueHead = 0;
+      }
+    }
+  }
+
+  /** Cede el turno: los Eventos que lleguen ahora esperan en la cola, y se siguen analizando después. */
+  private yieldTurn(): void {
+    if (this.drainScheduled) return;
+    this.drainScheduled = true;
+    (this.deps.schedule ?? realSetImmediate)(() => {
+      this.drainScheduled = false;
+      this.spentMs = 0;
+      this.drain();
+    });
+  }
+  /** Manda un Hallazgo; si el lector es lento y su cola de 500 se llenó, cierra la sesión (Requirement 10.17). */
+  private sendFinding(session: RadarSession, finding: Finding): void {
+    if (!session.sendFinding(finding)) this.closeSession(session.id);
+  }
+
+  private analyze({ kind, subscribers, counters, event }: QueuedEvent): void {
     const now = this.deps.now();
+    const level = this.load.level;
     counters.add(now);
     this.events.put(event);
     if (kind === 'certstream') this.lastLiveEventAt = event.receivedAt;
@@ -509,7 +620,10 @@ export class RadarHub {
       // Búsqueda (Requirements 5.1 y 5.9): se busca en todos los Eventos, no solo en la muestra.
       const matched = session.matchesSearch(event.domains);
       const sendMatch = () => {
-        if (!matched || !session.takeMatchSlot(now)) return;
+        if (!matched) return;
+        const slot = session.takeMatchSlot(now);
+        // Con el nivel 2, o con un lector lento, la coincidencia se cuenta pero no se envía (Requirement 10.17).
+        if (!slot || level >= 2 || session.slowReader) return;
         summary ??= summarize(event);
         session.send('match', summary);
       };
@@ -519,7 +633,7 @@ export class RadarHub {
         summary ??= summarize(event);
         const finding: Finding = { kind: 'emission', event: summary, ...emission };
         session.storeFinding(finding, event);
-        session.send('finding', finding);
+        this.sendFinding(session, finding);
         sendMatch();
         continue;
       }
@@ -541,7 +655,7 @@ export class RadarHub {
           }
           const finding: Finding = { kind: 'suspicious', event: summary, ...suspicion, displayDomain };
           session.storeFinding(finding, event);
-          session.send('finding', finding);
+          this.sendFinding(session, finding);
           sendMatch();
           continue;
         }
@@ -551,6 +665,8 @@ export class RadarHub {
         sendMatch();
         continue;
       }
+      // Con el nivel 1 o 2, o con un lector lento, no se envía la muestra de Eventos normales (Requirement 10.17).
+      if (level >= 1 || session.slowReader) continue;
       if (!session.takeSampleSlot(now)) continue;
       summary ??= summarize(event);
       session.send('sample', summary);
@@ -576,12 +692,8 @@ export class RadarHub {
     this.timers = [
       // Limpieza de sesiones sin señal, cada 10 s (Requirement 10.14).
       setInterval(() => this.sweep(), RADAR_SWEEP_MS),
-      // Contadores una vez por segundo (Requirement 11.6).
-      setInterval(() => {
-        for (const session of this.sessions.values()) {
-          if (session.attached) session.send('counters', this.countersFor(session.id)!);
-        }
-      }, 1000),
+      // Cada segundo: carga, Hallazgos en cola y contadores (Requirements 10.17, 10.21 y 11.6).
+      setInterval(() => this.tickSecond(), 1000),
       // Latido cada 15 s, para que proxies y balanceadores no cierren la conexión.
       setInterval(() => {
         for (const session of this.sessions.values()) session.heartbeat();
@@ -589,9 +701,35 @@ export class RadarHub {
     ];
   }
 
+  /** Lo que se hace una vez por segundo mientras haya sesiones. */
+  private tickSecond(): void {
+    this.load.tick();
+    if (this.load.level !== this.announcedLevel) {
+      this.announcedLevel = this.load.level;
+      for (const session of this.sessions.values()) {
+        if (session.attached) session.send('status', this.statusFor(session));
+      }
+    }
+    // El log de descartes sale una vez por minuto, y solo si algo se descartó en ese minuto (Requirement 10.21).
+    this.logSeconds += 1;
+    if (this.logSeconds >= RADAR_CAPACITY_LOG_S) {
+      this.logSeconds = 0;
+      if (this.droppedThisMinute > 0) this.deps.log('radar_capacity_dropped', { last_min: this.droppedThisMinute, total: this.droppedTotal });
+      this.droppedThisMinute = 0;
+    }
+    for (const session of [...this.sessions.values()]) {
+      if (!session.attached) continue;
+      session.flushFindings();
+      session.send('counters', this.countersFor(session.id)!);
+    }
+  }
+
   private stopTimers(): void {
     for (const timer of this.timers) clearInterval(timer);
     this.timers = [];
+    // Sin sesiones ya no se mide: la saturación no puede quedar prendida para siempre.
+    this.load.reset();
+    this.announcedLevel = 0;
   }
 }
 

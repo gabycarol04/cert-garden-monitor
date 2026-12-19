@@ -176,10 +176,16 @@ export class RadarSession {
     return this.sink !== null;
   }
 
+  /** Si el navegador lee lento: el búfer de salida de su stream está lleno (Requirement 10.17). */
+  private backedUp: (() => boolean) | null = null;
+  /** Hallazgos que esperan a que el navegador lea; hasta 500 (Requirement 10.17). */
+  private readonly pendingFindings: Finding[] = [];
+
   /** Conecta el stream. `onEnd` se llama si el servidor cierra la sesión, para cerrar el stream. */
-  attach(sink: RadarSink, onEnd?: () => void): void {
+  attach(sink: RadarSink, onEnd?: () => void, backedUp?: () => boolean): void {
     this.sink = sink;
     this.onEnd = onEnd ?? null;
+    this.backedUp = backedUp ?? null;
     this.everAttached = true;
   }
 
@@ -188,9 +194,41 @@ export class RadarSession {
     const onEnd = this.onEnd;
     this.sink = null;
     this.onEnd = null;
+    this.backedUp = null;
+    this.pendingFindings.length = 0;
     if (this.attachTimer) clearTimeout(this.attachTimer);
     this.attachTimer = null;
     onEnd?.();
+  }
+
+  /** Si el stream de esta sesión tiene presión de salida: el navegador lee más lento de lo que se le manda. */
+  get slowReader(): boolean {
+    return this.backedUp?.() ?? false;
+  }
+
+  /**
+   * Manda un Hallazgo en orden (Requirement 10.17). Con el lector lento, lo deja en cola; devuelve false
+   * si la cola ya tiene 500 y no cabe: el hub cierra la sesión y el navegador reconecta (Requirement 1.9).
+   */
+  sendFinding(finding: Finding): boolean {
+    if (this.slowReader) {
+      if (this.pendingFindings.length >= RADAR_FINDINGS_PER_SESSION) return false;
+      this.pendingFindings.push(finding);
+      return true;
+    }
+    this.flushFindings();
+    this.send('finding', finding);
+    return true;
+  }
+
+  /** Manda los Hallazgos en cola si el lector ya alcanzó. */
+  flushFindings(): void {
+    if (this.pendingFindings.length === 0 || this.slowReader) return;
+    for (const finding of this.pendingFindings.splice(0)) this.send('finding', finding);
+  }
+
+  get pendingFindingsCount(): number {
+    return this.pendingFindings.length;
   }
 
   send<K extends RadarSseEventName>(event: K, data: RadarSseMessages[K]): void {

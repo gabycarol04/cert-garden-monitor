@@ -46,7 +46,7 @@ test.describe('cert-radar Requirements 10.11, 10.12 y 10.18: aviso de radar llen
     await expect(notice).toHaveAttribute('role', 'alert');
     await expect(notice.getByRole('button', { name: 'Reintentar' })).toBeVisible();
     await expect(notice.getByRole('link', { name: 'Qué significa que el radar esté lleno' })).toHaveAttribute('href', '/guia#radar-lleno');
-    await expect(page.getByTestId('radar-rejected-label')).toHaveText('Sin conexión con el radar');
+    await expect(page.getByTestId('radar-rejected-label')).toHaveText('Radar lleno');
     // Sin Modo demo: ni su etiqueta, ni su aviso, ni un botón para pasar a él.
     await expect(page.getByTestId('radar-mode-label')).toHaveCount(0);
     await expect(page.getByText(/No hay una fuente de Certificate Transparency configurada/)).toHaveCount(0);

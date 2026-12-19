@@ -246,7 +246,8 @@ export const en: Dictionary = {
       demo: 'Greenhouse (demo mode)',
       failed: 'The radar could not be opened. Reload the page to try again.',
       modeLabel: 'Radar mode',
-      rejected: 'Not connected to the radar',
+      rejected: 'Radar full',
+      rejectedRate: 'Too many connections',
       lastLive: (time: string) => `Last real certificate: ${time}`,
     },
     offers: {
@@ -273,6 +274,12 @@ export const en: Dictionary = {
       weeds: 'detected for you',
       sprouts: 'detected for you',
       discarded: 'Certificates discarded for invalid format:',
+      unanalyzedTerm: 'seeds',
+      unanalyzedRest: 'not analyzed (overload)',
+    },
+    degraded: {
+      level1: 'The radar is overloaded: the seed sample is paused. Findings keep arriving',
+      level2: 'The radar is overloaded: the seed sample and search are paused. Findings keep arriving',
     },
     terms: {
       seeds: 'Seeds',

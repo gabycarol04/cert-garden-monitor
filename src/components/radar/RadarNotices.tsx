@@ -205,3 +205,23 @@ export function ReturnedNotice() {
     </div>
   );
 }
+
+/**
+ * Aviso del modo degradado (cert-radar, Requirement 10.17): el texto del nivel 1 (sin muestra de
+ * semillas) o del nivel 2 (sin muestra ni búsqueda). Va en una región `aria-live="polite"` que siempre
+ * existe, para que el lector de pantalla anuncie el cambio. Los Hallazgos siguen llegando.
+ */
+export function DegradedNotice() {
+  const { t } = useI18n();
+  const { degraded } = useRadar();
+  return (
+    <div role="status" aria-live="polite" data-testid="radar-degraded" data-level={degraded}>
+      {degraded > 0 && (
+        <p className={`${box} flex items-start gap-3 border-amber-600 bg-stone-100 text-stone-900 dark:border-amber-400 dark:bg-stone-800 dark:text-stone-100`}>
+          <AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden="true" />
+          <span>{degraded === 2 ? t.radar.degraded.level2 : t.radar.degraded.level1}</span>
+        </p>
+      )}
+    </div>
+  );
+}

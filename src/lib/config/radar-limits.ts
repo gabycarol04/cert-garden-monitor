@@ -106,6 +106,8 @@ export const RADAR_DEGRADE_HOLD_S = 3;
 export const RADAR_RECOVER_S = 10;
 /** Eventos que pueden esperar a ser analizados; los que no caben se descartan (Requirement 10.21). */
 export const RADAR_INPUT_QUEUE = 1000;
+/** Tiempo máximo que el servidor analiza seguido antes de ceder el turno; lo que sigue espera en la cola de entrada. */
+export const RADAR_DRAIN_BUDGET_MS = 20;
 /** Cada cuántos segundos se escribe el log de descartes por capacidad (Requirement 10.21). */
 export const RADAR_CAPACITY_LOG_S = 60;
 

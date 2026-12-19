@@ -57,10 +57,13 @@ async function readBodyLimited(request: Request, max: number): Promise<string | 
  *
  * El orden es el del diseño: cupo por IP (10.16, que no se gasta si algo falla), validar las listas
  * (10.10), descartar la sesión anterior de esa pestaña (10.15) y, con eso ya liberado, revisar los
- * máximos de sesiones y de configuraciones (10.11 y 10.12). La saturación del servidor (10.18) llega
- * en la tarea 22. El cupo por IP solo se anota cuando la sesión llegó a abrirse.
+ * máximos de sesiones y de configuraciones (10.11 y 10.12). Antes de todo, la saturación del servidor
+ * (10.18) rechaza cualquier conexión nueva. El cupo por IP solo se anota cuando la sesión llegó a abrirse.
  */
 async function createSession(request: Request, hub: RadarHub, replaceId: string | null): Promise<Response> {
+  // Con el servidor saturado no se acepta ninguna conexión nueva, ni gasta cupo (Requirement 10.18).
+  const overloaded = hub.checkOverload();
+  if (overloaded) return rejected(overloaded);
   const key = quotaKey(request.headers, hub.limits.trustProxy);
   const quota = hub.checkIpQuota(key);
   if (!quota.ok) return rejected({ reason: 'rate_limited', retryAfterS: quota.retryAfterS });
@@ -224,7 +227,8 @@ export function handleStream(request: Request, sessionId: string, hub: RadarHub)
 
   const encoder = new TextEncoder();
   let closed = false;
-  const stream = new ReadableStream<Uint8Array>({
+  const stream = new ReadableStream<Uint8Array>(
+    {
     start(controller) {
       const close = () => {
         if (closed) return;
@@ -242,6 +246,8 @@ export function handleStream(request: Request, sessionId: string, hub: RadarHub)
           if (!closed) controller.enqueue(encoder.encode(encodeSse(message)));
         },
         close,
+        // Presión de salida: el búfer del stream está lleno porque el navegador lee lento (Requirement 10.17).
+        () => (controller.desiredSize ?? 1) <= 0,
       );
       // Si el navegador corta la conexión, la sesión se descarta en el acto (Requirement 10.9).
       request.signal.addEventListener('abort', () => hub.closeSession(session.id), { once: true });
@@ -250,7 +256,10 @@ export function handleStream(request: Request, sessionId: string, hub: RadarHub)
       closed = true;
       hub.closeSession(session.id);
     },
-  });
+    },
+    // Hasta 64 mensajes sin leer es normal; más que eso es un lector lento (Requirement 10.17).
+    new CountQueuingStrategy({ highWaterMark: 64 }),
+  );
 
   return new Response(stream, {
     headers: {

@@ -249,7 +249,8 @@ export const es = {
       demo: 'Invernadero (modo demo)',
       failed: 'No se pudo abrir el radar. Recarga la página para intentarlo de nuevo.',
       modeLabel: 'Modo del radar',
-      rejected: 'Sin conexión con el radar',
+      rejected: 'Radar lleno',
+      rejectedRate: 'Demasiadas conexiones',
       lastLive: (time: string) => `Último certificado real: ${time}`,
     },
     offers: {
@@ -276,6 +277,12 @@ export const es = {
       weeds: 'detectadas para ti',
       sprouts: 'detectados para ti',
       discarded: 'Certificados descartados por formato inválido:',
+      unanalyzedTerm: 'semillas',
+      unanalyzedRest: 'sin analizar por saturación',
+    },
+    degraded: {
+      level1: 'El radar está saturado: se pausó la muestra de semillas. Los hallazgos siguen llegando',
+      level2: 'El radar está saturado: se pausaron la muestra de semillas y la búsqueda. Los hallazgos siguen llegando',
     },
     terms: {
       seeds: 'Semillas',

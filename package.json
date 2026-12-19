@@ -14,6 +14,7 @@
     "test:unit": "vitest run tests/unit",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:e2e": "playwright test",
+    "test:perf": "vitest run --config vitest.perf.config.ts && playwright test --config playwright.perf.config.ts",
     "check": "tsx scripts/check.ts",
     "screenshots": "tsx scripts/screenshots.ts",
     "radar:demo-data": "tsx scripts/generate-demo-events.ts",

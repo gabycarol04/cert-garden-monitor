@@ -48,7 +48,7 @@ function setup(body: () => CreateSessionBody = () => BODY) {
 }
 const calls = (method: string, suffix = '') =>
   fetchMock.mock.calls.filter(([url, init]) => (init?.method ?? 'GET') === method && String(url).endsWith(suffix));
-/** Las peticiones que crean una sesión: la primera (POST) y las reconexiones (eplace, Requirement 10.15). */
+/** Las peticiones que crean una sesión: la primera (POST) y las reconexiones (replace, Requirement 10.15). */
 const creations = () =>
   fetchMock.mock.calls.filter(([url, init]) => init?.method === 'POST' && /^\/api\/radar\/session(\/[^/]+\/replace)?$/.test(String(url)));
 const lastSource = () => FakeEventSource.all.at(-1)!;

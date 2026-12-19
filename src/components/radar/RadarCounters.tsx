@@ -77,6 +77,13 @@ export function RadarCounters() {
           <span className="text-stone-600 dark:text-stone-400">{t.radar.matches.sample}</span>
         </p>
       )}
+      {/* Requirement 10.22: los Eventos descartados por capacidad, solo si hubo alguno. */}
+      {(counters?.capacityDroppedSinceOpen ?? 0) > 0 && (
+        <p className="text-sm text-stone-600 dark:text-stone-400" data-testid="counter-capacity-dropped">
+          <span className="tabular-nums">{n(counters?.capacityDroppedSinceOpen)}</span>{' '}
+          <MetaphorTerm help={terms.seedHelp}>{c.unanalyzedTerm}</MetaphorTerm> {c.unanalyzedRest}
+        </p>
+      )}
       {/* Requirement 1.7: los certificados con formato inválido se cuentan aparte. */}
       <p className="text-sm text-stone-600 dark:text-stone-400">
         {c.discarded} <span className="tabular-nums">{n(counters?.discarded)}</span>

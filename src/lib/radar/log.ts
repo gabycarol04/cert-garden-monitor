@@ -11,6 +11,10 @@ export type RadarLogEvent =
   | 'radar_session_closed'
   | 'radar_source_started'
   | 'radar_source_stopped'
+  /** Una Conexión del Radar rechazada por saturación (Requirement 10.18). Solo cifras. */
+  | 'radar_overloaded_reject'
+  /** Eventos descartados por capacidad, una vez por minuto (Requirement 10.21). Solo cifras. */
+  | 'radar_capacity_dropped'
   /** `CT_SOURCE_URL` existe pero no es una dirección `ws://` o `wss://`; se ignora. Sin la dirección, que puede llevar claves. */
   | 'radar_source_url_invalid';
 
@@ -25,6 +29,8 @@ const EVENTS: ReadonlySet<string> = new Set<RadarLogEvent>([
   'radar_session_closed',
   'radar_source_started',
   'radar_source_stopped',
+  'radar_overloaded_reject',
+  'radar_capacity_dropped',
   'radar_source_url_invalid',
 ]);
 const FIELDS: ReadonlySet<string> = new Set<RadarLogField>(['sessions', 'events_per_s', 'load_pct', 'last_min', 'total']);

@@ -32,7 +32,7 @@ export function ConnectionStatus() {
     content = (
       <>
         <WifiOff className="size-5 text-stone-600 dark:text-stone-400" aria-hidden="true" />
-        <span className="font-semibold" data-testid="radar-rejected-label">{s.rejected}</span>
+        <span className="font-semibold" data-testid="radar-rejected-label">{connection.reject?.reason === 'rate_limited' ? s.rejectedRate : s.rejected}</span>
       </>
     );
   } else if (retrying) {

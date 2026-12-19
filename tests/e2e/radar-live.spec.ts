@@ -263,3 +263,58 @@ test.describe('cert-radar Requirement 2.6 y 2.9: sin Fuente CT (el servidor real
     expect(await storedMode(page)).toBe('"live"');
   });
 });
+
+test.describe('cert-radar Requirements 10.17 y 10.22: saturación en pantalla', () => {
+  const counters = (capacityDroppedSinceOpen: number) => ({ eventsLast60s: 100, totalSinceOpen: 400, discarded: 0, capacityDroppedSinceOpen, matchesLastMinute: null });
+  const dropped = (page: Page) => page.getByTestId('counter-capacity-dropped');
+
+  test('Req 10.22: "semillas sin analizar por saturación" no aparece con 0 y aparece con un valor simulado', async ({ page }) => {
+    const server = await fakeServer(page);
+    await openRadar(page, server);
+    await emit(page, 'counters', counters(0));
+    await expect(page.getByTestId('counter-total')).toHaveText('400');
+    await expect(dropped(page)).toHaveCount(0);
+    await emit(page, 'counters', counters(12));
+    await expect(dropped(page)).toHaveText(/^12 semillas.* sin analizar por saturación$/);
+    await emit(page, 'counters', counters(0));
+    await expect(dropped(page)).toHaveCount(0);
+  });
+
+  test('Req 10.22 y 15.3: el término "semillas" del contador explica qué es una semilla', async ({ page }) => {
+    const server = await fakeServer(page);
+    await openRadar(page, server);
+    await emit(page, 'counters', counters(3));
+    await expect(dropped(page)).toBeVisible();
+    await expect(dropped(page).getByText('semillas', { exact: true })).toBeVisible();
+    await dropped(page).getByText('semillas', { exact: true }).hover();
+    await expect(page.getByRole('tooltip', { name: /un certificado TLS recién publicado/ })).toBeVisible();
+  });
+
+  test('Req 10.17: el aviso del nivel 1 dice que se pausó la muestra, el del nivel 2 también la búsqueda, y se quita al normalizarse', async ({ page }) => {
+    const server = await fakeServer(page);
+    await openRadar(page, server);
+    const notice = page.getByTestId('radar-degraded');
+    await expect(notice).toHaveAttribute('data-level', '0');
+    await expect(notice).toBeEmpty();
+    await emit(page, 'status', { ...statusMessage(server), degraded: 1 });
+    await expect(notice).toHaveText('El radar está saturado: se pausó la muestra de semillas. Los hallazgos siguen llegando');
+    await emit(page, 'status', { ...statusMessage(server), degraded: 2 });
+    await expect(notice).toHaveText('El radar está saturado: se pausaron la muestra de semillas y la búsqueda. Los hallazgos siguen llegando');
+    await emit(page, 'status', { ...statusMessage(server), degraded: 0 });
+    await expect(notice).toBeEmpty();
+  });
+
+  test('Req 10.17: el aviso es una región que se anuncia al lector de pantalla y los hallazgos siguen llegando', async ({ page }) => {
+    const server = await fakeServer(page);
+    await openRadar(page, server);
+    await emit(page, 'status', { ...statusMessage(server), degraded: 2 });
+    await expect(page.getByRole('status').filter({ hasText: 'El radar está saturado' })).toHaveAttribute('aria-live', 'polite');
+    await emit(page, 'finding', {
+      kind: 'emission',
+      event: sample('f1', 'mi-sitio.example'),
+      matched: 'mi-sitio.example',
+      watched: 'mi-sitio.example',
+    });
+    await expect(page.getByRole('list', { name: 'Flujo de certificados' }).getByRole('listitem')).toHaveCount(1);
+  });
+});

@@ -7,7 +7,7 @@ import { RADAR_FINDINGS_IN_BROWSER, RADAR_RETURN_NOTICE_MS } from '@/lib/config/
 import { INITIAL_WATCHLIST } from '@/lib/radar-shared/initial-watchlist';
 import { domainsStore } from '@/lib/storage/local-store';
 import { emissionsStore, radarModeStore, thresholdStore, watchlistStore } from '@/lib/storage/radar-store';
-import type { Counters, Finding, RadarMode, RejectBody, SourceStatus } from '@/types/radar';
+import type { Counters, DegradedLevel, Finding, RadarMode, RejectBody, SourceStatus } from '@/types/radar';
 
 export type EmissionFinding = Extract<Finding, { kind: 'emission' }>;
 
@@ -42,6 +42,8 @@ interface RadarState {
   awaitingLive: boolean;
   /** Se oculta el aviso de "hallazgos que no se recuperan" (Requirement 1.9). */
   dismissRecovered: () => void;
+  /** Nivel del modo degradado que informa el servidor: 0 normal, 1 sin muestra, 2 sin muestra ni búsqueda (Requirement 10.17). */
+  degraded: DegradedLevel;
   /** Si la Lista de vigilancia nueva no se pudo aplicar porque los grupos están llenos (Requirement 10.13). */
   listBlocked: RejectBody | null;
   /** "Reintentar" después de un 429: un `POST` nuevo, ahora (Requirements 10.11, 10.12 y 10.16). */
@@ -77,6 +79,7 @@ export function RadarProvider({ children }: { children: ReactNode }) {
   const [announced, setAnnounced] = useState<Finding | null>(null);
   const [lastLiveEventAt, setLastLiveEventAt] = useState<string | null>(null);
   const [sourceStatus, setSourceStatus] = useState<SourceStatus | null>(null);
+  const [degraded, setDegraded] = useState<DegradedLevel>(0);
   const [awaitingLive, setAwaitingLive] = useState(false);
   const [search, setSearchState] = useState<string | null>(null);
   const clientRef = useRef<RadarClient | null>(null);
@@ -153,6 +156,8 @@ export function RadarProvider({ children }: { children: ReactNode }) {
             modeRef.current = mode;
             setLastLiveEventAt(message.data.lastLiveEventAt);
             setSourceStatus(message.data.sourceStatus);
+            // Un mensaje ready no trae el nivel: empieza en normal, y un status posterior lo corrige (Requirement 10.17).
+            setDegraded(message.event === 'status' ? message.data.degraded : 0);
             // Una sesión nueva se abrió con la lista guardada, así que ya no hay una lista pendiente (10.13).
             if (message.event === 'ready') setListBlocked(null);
             break;
@@ -254,6 +259,7 @@ export function RadarProvider({ children }: { children: ReactNode }) {
     announced,
     lastLiveEventAt,
     sourceStatus,
+    degraded,
     setMode,
     acceptDemoOffer,
     awaitingLive,
