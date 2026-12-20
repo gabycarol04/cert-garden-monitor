@@ -40,7 +40,7 @@ Para publicarlo más adelante basta con `npm run build && npm start` en cualquie
 | `app/api/check/route.ts` | Route Handler (runtime Node.js) | 5.1 |
 | `lib/storage/local-store.ts` | localStorage leído con `useSyncExternalStore` | 2.5, 4.9 |
 | `components/GardenProvider.tsx` | Estado de las revisiones: al abrir, cada 6 horas y con "Revisar ahora" | 3.5, 4.1, 8 |
-| `components/AppShell.tsx`, `Sidebar.tsx`, `TopBar.tsx` | Estructura, menú y última revisión | 2, 8.4 |
+| `components/AppShell.tsx`, `Sidebar.tsx`, `TopBar.tsx` | Estructura, menú y última revisión. `TopBar` no muestra la última revisión ni "Revisar ahora" en las vistas marcadas con `hideGardenStatus` en `lib/client/views.ts` (hoy, solo el Radar de `cert-radar`, Requirement 13.6) | 2, 8.4 |
 | `components/GardenView.tsx`, `ListView.tsx`, `DomainsView.tsx` | Las tres vistas | 3, 4, 6 |
 | `components/plants/*` | Un SVG por estado | 6.2–6.7, 6.12 |
 | `lib/client/views.ts` | Lista de vistas del menú | 3.6 |
@@ -60,7 +60,7 @@ Para publicarlo más adelante basta con `npm run build && npm start` en cualquie
 - **Caché (Req 5.9).** Es un `Map` en memoria del servidor que se conserva entre recargas en desarrollo. Los resultados ERROR no se guardan porque suelen ser pasajeros.
 - **Cambio de vista sin volver a consultar (Req 3.5).** `AppShell` está en el layout raíz, así que permanece montado al navegar entre `/jardin`, `/lista` y `/dominios`.
 - **Menú.** En pantallas de 768 px o más se muestra fijo, expandido o colapsado, y el estado se guarda en localStorage. Con menos de 768 px se abre como panel superpuesto que se cierra al elegir una opción o con Escape. El corte usa el breakpoint `md` de Tailwind, sin JavaScript.
-- **Puerto ocupado (Req 1.4).** `scripts/dev.mjs` comprueba el puerto antes de arrancar y explica cómo usar otro (`PORT=3001 npm run dev`).
+- **Puerto ocupado (Req 1.4).** `scripts/dev.mjs` comprueba el puerto antes de arrancar y explica cómo usar otro, con la forma de macOS, Linux o WSL (`PORT=3001 npm run dev`) y la de Windows PowerShell (`$env:PORT=3001; npm run dev`).
 - **Accesibilidad.** Las plantas son botones con nombre accesible (dominio, estado y días). ROTTEN lleva la calavera en la esquina y el borde rojo, y ERROR el triángulo de alerta dibujado en la maceta. La zona de texto de la tarjeta no tiene íconos. Las animaciones respetan `prefers-reduced-motion` y el modo oscuro sigue la preferencia del sistema.
 
 ## Comando de terminal (Requirement 11)
@@ -245,6 +245,10 @@ Todas son del stack de `tech.md` salvo una. TLS, DNS, X.509 y bloqueo de IP usan
 - `tests/integration` (Vitest, requiere internet): expired, self-signed y wrong.host de badssl.com, más github.com.
 - `tests/unit/cli.test.ts` (Vitest): tabla, Lista de ejemplo, `--json`, códigos de salida por estado, bloqueo de IP y validación compartidos con la API.
 - `tests/e2e` (Playwright, API simulada): colapsar, expandir y recordar el menú, tooltip, teclado, panel móvil sin scroll horizontal, cambio de vista sin nueva consulta, agregar, duplicados, inválidos, quitar, persistencia y límite de 50.
+- **Reglas de negocio agregadas en la tarea 31:**
+  - `tests/e2e/mvp-rules.spec.ts` (Playwright, API simulada y reloj simulado con `page.clock`): revisión al abrir, a las 6 horas (no a las 5 h 59 min) y con "Revisar ahora"; columnas y orden de la Lista; orden del jardín; nombres largos; archivo de más de 100 KB.
+  - `tests/unit/handshake-only.test.ts` (Vitest): contra un servidor TLS local con un certificado autofirmado de prueba, el Verificador lee el certificado y cierra sin enviar ningún byte después del handshake (9.3).
+  - `tests/unit/dev-port.test.ts` (Vitest): con un puerto ocupado, `scripts/dev.mjs` termina con código 1 y muestra las dos formas de usar otro (1.4).
 - **Límites (Req 4.15):** pruebas unitarias que cambian cada límite con `vi.mock('@/lib/config/limits')` y comprueban que cambia el comportamiento sin tocar otro código.
   - Con `LIST_DOMAIN_LIMIT` en 3, `planAdd` deja de agregar en el cuarto dominio.
   - Con `REQUEST_DOMAIN_LIMIT` en 2, `handleCheckRequest` rechaza 3 dominios, el comando de terminal termina con 2 y `requestCheck` manda 5 dominios en 3 tandas.

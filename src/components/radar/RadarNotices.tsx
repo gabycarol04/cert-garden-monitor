@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { AlertTriangle, Info, X } from 'lucide-react';
+import { AlertTriangle, CircleQuestionMark, Info, X } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
 import { introDismissedStore } from '@/lib/storage/radar-store';
 import { useI18n } from '../I18nProvider';
@@ -36,6 +36,32 @@ export function DemoNotice() {
   );
 }
 
+/**
+ * Botón de ayuda (?) para volver a abrir la explicación de la primera visita (Requirement 3.4). Abre o cierra
+ * la explicación, y al abrirla deja el foco en su título, para que quien usa el teclado la encuentre.
+ */
+export function RadarHelpButton() {
+  const { t } = useI18n();
+  const dismissed = useSyncExternalStore(introDismissedStore.subscribe, introDismissedStore.get, introDismissedStore.getServer);
+  return (
+    <div className="flex justify-end">
+      <button
+        type="button"
+        aria-label={t.radar.help}
+        aria-expanded={!dismissed}
+        title={t.radar.help}
+        onClick={() => {
+          introDismissedStore.set(!dismissed);
+          if (dismissed) setTimeout(() => document.getElementById('radar-intro')?.focus(), 0);
+        }}
+        className="inline-flex size-11 items-center justify-center rounded-full border border-stone-300 bg-white text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:bg-stone-800"
+      >
+        <CircleQuestionMark className="size-5" aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
 /** Explicación de la primera visita, que se cierra y no vuelve a aparecer (Requirement 3.4). */
 export function IntroNotice() {
   const { t } = useI18n();
@@ -44,7 +70,7 @@ export function IntroNotice() {
   const { intro, terms } = t.radar;
   return (
     <section aria-labelledby="radar-intro" className={`${box} border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900`}>
-      <h2 id="radar-intro" className="mb-2 font-semibold">
+      <h2 id="radar-intro" tabIndex={-1} className="mb-2 font-semibold outline-none">
         {intro.title}
       </h2>
       <p className="text-stone-700 dark:text-stone-300">{intro.body}</p>
@@ -68,7 +94,7 @@ export function IntroNotice() {
         >
           {intro.close}
         </button>
-        <Link href="/guia" className="font-medium text-emerald-800 underline underline-offset-4 dark:text-emerald-300">
+        <Link href="/guia#radar" className="font-medium text-emerald-800 underline underline-offset-4 dark:text-emerald-300">
           {intro.guide}
         </Link>
       </div>

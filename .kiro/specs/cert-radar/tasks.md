@@ -92,7 +92,7 @@
   - Prueba: `tests/unit/radar-client.test.ts`, con `EventSource` y `fetch` simulados y reloj simulado: secuencia de esperas, ping cada 20 s con los mensajes y `DELETE` en `pagehide`.
   - _Requirements: 1.9, 10.14 (lado del navegador)_
 
-- [ ] 6. Vista Radar en el menú, en Modo demo (reabierta por la revisión de UI/UX del 2026-12-13: falta 6.7)
+- [x] 6. Vista Radar en el menú, en Modo demo (reabierta por la revisión de UI/UX del 2026-12-13: falta 6.7)
   - [x] 6.1 Cambios en el jardín:
     - `views.ts` con la entrada `/radar` y `titleKey`;
     - `TopBar` usa el título "Radar del jardín";
@@ -135,7 +135,7 @@
     - tooltips con el teclado.
     - _Requirements: 3.1–3.4, 4.3–4.5, 10.3, 12.5 (pausa), 12.6, 13.1, 15.3, 15.5_
   - [x] 6.6 Actualizar `docs/arquitectura.md` con el Radar (vista, rutas, `RadarHub`, SSE y cookie).
-  - [ ] 6.7 Ajustes de la revisión de UI/UX del 2026-12-13:
+  - [x] 6.7 Ajustes de la revisión de UI/UX del 2026-12-13:
     - `views.ts` con `hideGardenStatus: true` en el Radar, y `TopBar` sin la hora de la última revisión ni "Revisar ahora" en esa vista. Actualizar la prueba del MVP que mira la última revisión si hace falta;
     - `RadarCounters` en una cuadrícula de 2 × 2 por debajo de 640 px;
     - `SeedStrip` con semillas que representan grupos de Eventos (mínimo 4 cruzando, tamaño de grupo 1, 5, 25 o 100) y velocidad según el ritmo, con la fórmula del diseño.
@@ -439,9 +439,9 @@
 
 ## Cierre
 
-- [ ] 24. Documentación, Guía, README y capturas
-  - [ ] 24.1 Revisión completa de `docs/arquitectura.md` contra el código real: diagramas y texto juntos, y la línea "Última actualización".
-  - [ ] 24.2 Sección "Radar del jardín" de la Guía, completa en español e inglés:
+- [x] 24. Documentación, Guía, README y capturas
+  - [x] 24.1 Revisión completa de `docs/arquitectura.md` contra el código real: diagramas y texto juntos, y la línea "Última actualización".
+  - [x] 24.2 Sección "Radar del jardín" de la Guía, completa en español e inglés:
     - qué es Certificate Transparency;
     - qué significa cada color;
     - cada término de la metáfora con su término técnico;
@@ -450,15 +450,15 @@
     - el apartado de radar lleno.
     - Prueba end-to-end de la sección.
     - _Requirements: 3.5, 13.1, 15.9_
-  - [ ] 24.3 README:
+  - [x] 24.3 README:
     - cómo abrir el Radar y qué significa cada color;
     - Modo demo y `CT_SOURCE_URL`;
     - los comandos `test:perf`, `radar:demo-data` y `radar:validation-*`;
     - las limitaciones conocidas: cookies en Safari en local si se confirmó, marcas de 5 letras al final de una palabra con guiones, y la tabla de confundibles parcial.
-  - [ ] 24.4 Capturas: agregar el Radar a `scripts/screenshots.ts` (en Modo demo, claro y oscuro) y actualizar `docs/img`.
-  - [ ] 24.5 Revisar que `structure.md` y `tech.md` coinciden con lo construido.
+  - [x] 24.4 Capturas: agregar el Radar a `scripts/screenshots.ts` (en Modo demo, claro y oscuro) y actualizar `docs/img`.
+  - [x] 24.5 Revisar que `structure.md` y `tech.md` coinciden con lo construido.
 
 - [ ] 25. Verificación final
-  - [ ] 25.1 `npm run lint`, `npm test`, `npm run test:integration`, `npm run test:e2e` y `npm run test:perf` sin errores. El conjunto de validación queda probado o pendiente, según la tarea 12.
-  - [ ] 25.2 Skill `spec-sync` sobre cert-radar y cert-garden-monitor.
+  - [x] 25.1 `npm run lint`, `npm test`, `npm run test:integration`, `npm run test:e2e` y `npm run test:perf` sin errores. El conjunto de validación queda probado o pendiente, según la tarea 12.
+  - [x] 25.2 Skill `spec-sync` sobre cert-radar y cert-garden-monitor.
   - [ ] 25.3 Revisión manual en el navegador: escritorio, móvil, modo oscuro y solo teclado.

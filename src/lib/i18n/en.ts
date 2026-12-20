@@ -127,7 +127,38 @@ export const en: Dictionary = {
     radarFullTitle: 'When the radar is full',
     radarFullBody:
       'The radar accepts a fixed number of tabs at a time, so it stays fast for everyone who uses it. Each tab with the Radar open takes one spot, and the spot is freed when someone closes the Radar or leaves it hidden for more than 5 minutes. If you see the notice, wait a few minutes and press "Retry". It can also fill up when many people use different protected flower lists: in that case, "Use the initial list" shares the work with the others.',
-    sampleTitle: 'Sample garden',
+    radarIntro:
+      'The garden radar shows, almost in real time, the HTTPS certificates being published around the world. It tells you when one looks like one of your brands or is new for one of your domains.',
+    radarCtTitle: 'What Certificate Transparency is',
+    radarCtBody:
+      'Certificate Transparency (CT) is a system of public logs where certificate authorities record every HTTPS certificate they issue. Anyone can read those logs, so they help discover certificates nobody expected, for example one issued for a domain that imitates a brand.',
+    radarColorsTitle: 'What each color in the stream means',
+    radarColorsBody: 'Each row in the stream is a certificate. Color is never used alone: the icon, the label and the border change too, so they can be told apart without relying on color.',
+    radarColorSeed: 'Gray, no icon: a seed, meaning a normal certificate that has nothing to do with you.',
+    radarColorWeed: 'Amber, with a solid border and an alert triangle: a look-alike weed, meaning a suspicious domain that looks like one of your brands.',
+    radarColorSprout: 'Light blue, with a dotted border and a sprout: a sprout on your plot, meaning an unexpected issuance: a new certificate for one of your domains.',
+    radarTermsTitle: 'The garden names and their technical terms',
+    radarTerms: [
+      { name: 'Seed', technical: 'new certificate, or Event', body: 'A TLS certificate just published in the Certificate Transparency logs. The stream shows only a sample of about 10 per second.' },
+      { name: 'Look-alike weed', technical: 'suspicious domain', body: 'A domain that looks like a brand on your list. Findings are automatic and can be false positives: do not visit suspicious domains.' },
+      { name: 'Sprout on your plot', technical: 'unexpected issuance', body: 'A new certificate for one of your domains.' },
+      { name: 'Protected flowers', technical: 'watchlist', body: 'The brands, with their official domains, that the radar watches. An official domain is never flagged as a weed.' },
+      { name: 'Greenhouse', technical: 'demo mode', body: 'The radar replays recorded certificates instead of real ones. It needs no internet and no configured source.' },
+    ],
+    radarSproutTitle: 'What a sprout on your plot is',
+    radarSproutBody:
+      'It is a new certificate issued for one of the domains in "My domains" (or, if you have none, in the sample list). It is normal when you or your provider renew a certificate, and an alert if nobody asked for it. A sprout takes priority over a weed, and it is saved in this browser so you can review it later.',
+    radarSignalsTitle: 'Why a look-alike weed is flagged',
+    radarSignalsIntro:
+      'The radar adds points for each signal it finds and flags the domain when it reaches the threshold (70 out of 100 by default, adjustable). The examples use the brand "paypal", and the domains appear neutralized: the last dot is written as [.] so nobody opens them by accident.',
+    radarSignals: [
+      { title: 'The brand is inside the name', body: 'The brand appears as a word of the domain (50 points) or stuck to another word (40).', example: 'paypal-login.example' },
+      { title: 'Look-alike characters', body: 'A digit or letters that are mistaken for others, like 1 for l, 0 for o, rn for m or vv for w (75 points).', example: 'paypa1-account.example' },
+      { title: 'One letter off', body: 'The name is one letter away from the brand, only for brands of 5 letters or more (60 points).', example: 'paypall.example' },
+      { title: 'Letters from another alphabet', body: 'It uses letters that look the same but belong to another alphabet, like the Cyrillic "а" instead of the Latin "a" (85 points).', example: 'pаypal.example' },
+      { title: 'Words that build trust', body: 'The brand next to words like login, verify, account, support or payment (adds 25, only if there is another signal).', example: 'paypal-verify-account.example' },
+      { title: 'Odd structure', body: 'Four or more subdomains before the main name, or three or more hyphens in one part (adds 15, only if there is another signal).', example: 'paypal.account.secure.verify.example' },
+    ],    sampleTitle: 'Sample garden',
     sampleNote: 'Example with simulated data: this is what a garden with plants in every state looks like.',
     sampleBadge: 'Example',
   },
@@ -238,6 +269,7 @@ export const en: Dictionary = {
       guide: 'Open the guide',
       close: 'Got it',
     },
+    help: 'Help: what the radar shows',
     status: {
       label: 'Connection status',
       connecting: 'Connecting…',

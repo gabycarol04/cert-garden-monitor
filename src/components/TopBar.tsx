@@ -31,7 +31,9 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
         <h1 className="text-xl font-semibold">{view ? t.nav[view.titleKey ?? view.labelKey] : ''}</h1>
       </div>
       <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-        {/* Requirement 8.4 */}
+        {/* Requirement 8.4: solo en las vistas del jardín; el Radar no la muestra (cert-radar, Requirement 13.6). */}
+        {!view?.hideGardenStatus && (
+          <>
         <span className="text-sm text-stone-600 dark:text-stone-400" aria-live="polite" data-testid="last-check">
           {t.topBar.lastCheck}{' '}
           {lastCheckedAt ? formatDateTime(lastCheckedAt, t.locale) : busy ? t.topBar.checking : t.topBar.never}
@@ -45,6 +47,8 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
           <RefreshCw className={`size-4 ${busy ? 'animate-spin motion-reduce:animate-none' : ''}`} aria-hidden="true" />
           {busy ? t.topBar.checking : t.topBar.checkNow}
         </button>
+          </>
+        )}
         <LanguageSelect />
         <ThemeToggle />
       </div>

@@ -107,7 +107,7 @@ test.describe('Requirement 3: vistas', () => {
 });
 
 test.describe('Requirement 4: gestión de dominios', () => {
-  test('Req 4.1 a 4.7 y 4.9: agrega, avisa, quita y conserva Mi lista', async ({ page }) => {
+  test('Req 4.1 a 4.7, 4.9 y 4.10: con la Lista de ejemplo a la vista, agrega, avisa, quita y conserva Mi lista', async ({ page }) => {
     const calls = await mockApi(page);
     await page.goto('/dominios');
     await expect(page.getByText(/lista de ejemplo/)).toBeVisible();

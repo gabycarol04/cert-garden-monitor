@@ -107,7 +107,7 @@ test.describe('cert-radar Requirement 3: vista Radar en el menú', () => {
     await page.goto('/radar');
     const intro = page.getByRole('heading', { name: 'Qué muestra el radar' });
     await expect(intro).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Ver la guía' })).toHaveAttribute('href', '/guia');
+    await expect(page.getByRole('link', { name: 'Ver la guía' })).toHaveAttribute('href', '/guia#radar');
     await page.getByRole('button', { name: 'Entendido' }).click();
     await expect(intro).toBeHidden();
     await page.reload();
@@ -244,6 +244,26 @@ test.describe('cert-radar Requirements 13 y 15: idioma, modos y accesibilidad', 
     await expect(seed).toHaveCSS('animation-name', 'none');
   });
 
+  test('Req 4.10: con movimiento reducido, el flujo se actualiza sin animaciones de desplazamiento', async ({ page }) => {
+    await skipIntro(page);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/radar');
+    await expect(rows(page).nth(2)).toBeVisible();
+    const firstId = await rows(page).first().getAttribute('data-event-id');
+    // Llegan filas nuevas arriba.
+    await expect.poll(() => rows(page).first().getAttribute('data-event-id')).not.toBe(firstId);
+    // Ni la lista ni sus filas tienen animaciones o transiciones, ni la página se desplaza sola.
+    const motion = await feed(page).evaluate((list) => {
+      const els = [list, ...list.querySelectorAll<HTMLElement>(':scope > li')];
+      return {
+        animated: els.filter((el) => getComputedStyle(el).animationName !== 'none').length,
+        transitioned: els.filter((el) => getComputedStyle(el).transitionDuration.split(',').some((d) => parseFloat(d) > 0)).length,
+        smooth: getComputedStyle(document.documentElement).scrollBehavior,
+        scrollY: window.scrollY,
+      };
+    });
+    expect(motion).toEqual({ animated: 0, transitioned: 0, smooth: 'auto', scrollY: 0 });
+  });
   test('Req 11.5: el texto del flujo y de los avisos tiene contraste suficiente en modo claro y oscuro', async ({ page }) => {
     await skipIntro(page);
     await page.emulateMedia({ colorScheme: 'light' });

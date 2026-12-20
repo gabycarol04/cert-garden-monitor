@@ -20,13 +20,13 @@ cert-garden-monitor/
 │   │   ├── guia/page.tsx            # Vista Guía
 │   │   ├── radar/page.tsx           # Vista Radar (cert-radar)
 │   │   ├── api/check/route.ts       # Endpoint de la API que revisa dominios
-│   │   └── api/radar/session/       # Sesiones del Radar: crear, actualizar, ping, stream SSE, búsqueda y detalle (cert-radar)
+│   │   └── api/radar/session/       # Sesiones del Radar: crear, reemplazar, actualizar, ping, stream SSE, búsqueda y detalle (cert-radar)
 │   ├── components/                  # Componentes de interfaz (menú, plantas, tabla, formularios)
 │   │   ├── plants/                  # Un SVG por estado: sana, marchita, seca, podrida, error, cargando
 │   │   └── radar/                   # Componentes de la vista Radar (cert-radar)
 │   ├── lib/
 │   │   ├── config/                  # Valores de configuración compartidos (límites de dominios y del Radar)
-│   │   ├── client/                  # Lógica del navegador: cliente de la API, formatos, reportes, vistas del menú
+│   │   ├── client/                  # Lógica del navegador: cliente de la API, formatos, reportes, vistas del menú y lógica del flujo del Radar (cliente, lotes de mensajes, visibilidad)
 │   │   ├── i18n/                    # Textos de la interfaz en español e inglés
 │   │   ├── checker/                 # Verificador TLS, resolución DNS, bloqueo de IPs, caché (solo servidor)
 │   │   ├── radar/                   # Radar: fuentes CT, RadarHub, sesiones, detección, capacidad (solo servidor)
@@ -37,16 +37,27 @@ cert-garden-monitor/
 │   └── types/                       # Tipos compartidos entre la API y la interfaz
 ├── scripts/
 │   ├── check.ts                     # Comando de terminal (Requirement 11)
+│   ├── dev.mjs                      # npm run dev: revisa que el puerto esté libre y arranca Next.js
+│   ├── screenshots.ts               # Genera las capturas del README en docs/img (npm run screenshots)
 │   ├── generate-demo-events.ts      # Genera el archivo del Modo demo (cert-radar)
+│   ├── perf-server.mjs              # Servidor de producción para las pruebas de rendimiento y de memoria (cert-radar)
 │   └── radar-validation.ts          # Revisa el conjunto de validación y regenera su huella (cert-radar)
+├── docs/
+│   ├── arquitectura.md              # Mapa de arquitectura, con diagramas Mermaid
+│   ├── certstream-server.yaml       # Configuración mínima de certstream-server-go para el Radar en vivo
+│   └── img/                         # Capturas del README
+├── examples/
+│   └── dominios-prueba.txt          # Dominios de ejemplo para probar la importación y generar las capturas
 ├── data/
 │   └── radar/                       # Archivo grabado del Modo demo (cert-radar)
 ├── tests/
 │   ├── unit/                        # Vitest: lógica pura
-│   ├── fixtures/radar/              # Conjuntos de ajuste y de validación de la detección (cert-radar)
+│   ├── fixtures/radar/              # Conjuntos de ajuste y de validación de la detección, y los resultados guardados antes de optimizarla (cert-radar)
 │   ├── integration/                 # Vitest: Verificador contra badssl.com
 │   ├── e2e/                         # Playwright: menú, vistas y gestión de dominios
-│   └── perf/                        # Pruebas de rendimiento del Radar, con su propio comando (cert-radar)
+│   └── perf/                        # Rendimiento del Radar: detection y latency (npm run test:perf) y memory (npm run test:soak, 31 minutos) (cert-radar)
+├── playwright.config.ts             # Pruebas e2e (puerto 3100); playwright.perf.config.ts y playwright.soak.config.ts, las de rendimiento (puertos 3200 y 3201)
+├── vitest.config.ts                 # npm test; vitest.integration.config.ts y vitest.perf.config.ts, los otros comandos de Vitest
 ├── README.md
 └── LICENSE
 ```

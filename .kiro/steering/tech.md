@@ -36,12 +36,14 @@ inclusion: always
 - `npm run test:e2e`: ejecuta las pruebas de Playwright.
 - `npm run check`: ejecuta el comando de terminal del Requirement 11 de la spec (salida en tabla o `--json`).
 - `npm run lint`: revisa el estilo del código.
+- `npm run screenshots`: regenera las capturas del README en `docs/img` (necesita internet y el navegador de Playwright; detalles en el README). `npm run screenshots -- radar guia` regenera solo esas.
+- `npm run test:unit` (solo `tests/unit`, igual que `npm test`) y `npm run format` (Prettier) también existen.
 
 Del Radar (cert-radar). Cada uno se agrega en la tarea que lo construye:
 
 - `npm run radar:demo-data`: genera el archivo del Modo demo (tarea 2).
 - `npm run radar:validation-check` y `npm run radar:validation-hash -- --reason "<motivo>"`: revisan el conjunto de validación y regeneran su huella (tarea 11).
-- `npm run test:perf`: pruebas de rendimiento del Radar (el Req 7.6 con el servidor y la latencia del Req 11.1 con el navegador), aparte de `npm test`, `npm run test:integration` y `npm run test:e2e`; tarda unos minutos (tarea 23).
+- `npm run test:perf`: pruebas de rendimiento del Radar (el Req 7.6 con el servidor y la latencia del Req 11.1 con el navegador), aparte de `npm test`, `npm run test:integration` y `npm run test:e2e`; tarda unos minutos (tarea 23). **Se corre por separado y con la máquina libre:** nunca en la misma cadena que otra suite ni con otra compilación o `npm run test:e2e` en marcha, porque mide tiempos y otro proceso pesado los infla (el 2026-12-19 falló justo después de la suite e2e y pasó al repetirla sola).
 - `npm run test:soak`: la prueba de memoria del Radar (Req 11.2): lo deja abierto 30 minutos y compara la memoria con la de los 5 minutos. Dura unos 31 minutos, por eso va aparte de todo lo demás y no forma parte de `npm run test:perf` (tarea 23).
 
 ## Reglas

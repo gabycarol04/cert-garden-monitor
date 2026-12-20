@@ -23,7 +23,7 @@ export function RadarCounters() {
 
   return (
     <section aria-label={c.label} className="flex flex-col gap-2">
-      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <div className={card}>
           <dt className="text-sm text-stone-600 dark:text-stone-400">
             <MetaphorTerm help={terms.seedHelp}>{terms.seeds}</MetaphorTerm> {c.last60s}
@@ -34,7 +34,7 @@ export function RadarCounters() {
         </div>
         <div className={card}>
           <dt className="text-sm text-stone-600 dark:text-stone-400">
-            <MetaphorTerm help={terms.seedHelp}>{terms.seeds}</MetaphorTerm> {c.total}
+            <MetaphorTerm help={terms.seedHelp} align="end">{terms.seeds}</MetaphorTerm> {c.total}
           </dt>
           <dd className="text-2xl font-semibold tabular-nums" data-testid="counter-total">
             {n(counters?.totalSinceOpen)}
@@ -63,7 +63,7 @@ export function RadarCounters() {
         </div>
         <div className={card}>
           <dt className="text-sm text-stone-600 dark:text-stone-400">
-            <MetaphorTerm help={terms.sproutHelp}>{terms.sprouts}</MetaphorTerm> {c.sprouts}
+            <MetaphorTerm help={terms.sproutHelp} align="end">{terms.sprouts}</MetaphorTerm> {c.sprouts}
           </dt>
           <dd className="text-2xl font-semibold tabular-nums" data-testid="counter-sprouts">
             {n(sprouts)}

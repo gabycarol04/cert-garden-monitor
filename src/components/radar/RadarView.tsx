@@ -9,7 +9,7 @@ import { EventFeed } from './EventFeed';
 import { FindingsAnnouncer } from './FindingsAnnouncer';
 import { RadarCounters } from './RadarCounters';
 import { RadarFilters, searchToSend } from './RadarFilters';
-import { DegradedNotice, DemoNotice, IntroNotice, ListFullNotice, RecoveredNotice, RejectedNotice, ResponsibleNotice, ReturnedNotice, SourceOffer } from './RadarNotices';
+import { DegradedNotice, DemoNotice, IntroNotice, RadarHelpButton, ListFullNotice, RecoveredNotice, RejectedNotice, ResponsibleNotice, ReturnedNotice, SourceOffer } from './RadarNotices';
 import { ProtectedFlowersPanel } from './ProtectedFlowersPanel';
 import { RadarProvider, useRadar } from './RadarProvider';
 import { SeedStrip } from './SeedStrip';
@@ -54,6 +54,7 @@ function RadarLayout() {
       <SeedStrip eventsLast60s={counters?.eventsLast60s ?? 0} weedShare={share('suspicious')} sproutShare={share('emission')} />
       <ResponsibleNotice />
       <DemoNotice />
+      <RadarHelpButton />
       <IntroNotice />
       <ConnectionStatus />
       <RejectedNotice />

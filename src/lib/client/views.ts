@@ -7,6 +7,11 @@ export interface ViewEntry {
   labelKey: keyof Pick<Dictionary['nav'], 'garden' | 'list' | 'domains' | 'radar' | 'guide'>;
   /** Título de la barra superior, si es distinto del nombre del menú (cert-radar, Requirement 3.1). */
   titleKey?: keyof Pick<Dictionary['nav'], 'radarTitle'>;
+  /**
+   * La barra superior no muestra la última revisión ni "Revisar ahora", que son del jardín (cert-radar,
+   * Requirement 13.6; Requirement 8.4 del MVP).
+   */
+  hideGardenStatus?: boolean;
   icon: LucideIcon;
 }
 
@@ -18,6 +23,6 @@ export const VIEWS: readonly ViewEntry[] = [
   { href: '/jardin', labelKey: 'garden', icon: Flower2 },
   { href: '/lista', labelKey: 'list', icon: Table2 },
   { href: '/dominios', labelKey: 'domains', icon: ListPlus },
-  { href: '/radar', labelKey: 'radar', titleKey: 'radarTitle', icon: Radar },
+  { href: '/radar', labelKey: 'radar', titleKey: 'radarTitle', hideGardenStatus: true, icon: Radar },
   { href: '/guia', labelKey: 'guide', icon: BookOpen },
 ];

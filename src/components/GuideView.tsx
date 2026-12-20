@@ -4,6 +4,7 @@ import { SAMPLE_GARDEN } from '@/lib/client/sample-garden';
 import { STATUS_ORDER } from '@/lib/health/classify';
 import { useI18n } from './I18nProvider';
 import { PlantCard } from './PlantCard';
+import { GuideRadar } from './radar/GuideRadar';
 import { PlantArt } from './plants/PlantArt';
 import { STATUS_ICON } from './StatusBadge';
 
@@ -63,15 +64,8 @@ export function GuideView() {
           ))}
         </ul>
       </section>
-      {/* La sección "Radar del jardín" se completa en la tarea 24; aquí está el apartado al que enlaza el aviso de radar lleno. */}
-      <section aria-labelledby="guia-radar" className={box}>
-        <h2 id="guia-radar" className="mb-3 text-lg font-semibold">
-          {t.guide.radarTitle}
-        </h2>
-        <div id="radar-lleno" className="scroll-mt-20">
-          <h3 className="mb-1 font-semibold">{t.guide.radarFullTitle}</h3>
-          <p className="text-stone-700 dark:text-stone-300">{t.guide.radarFullBody}</p>
-        </div>
-      </section>    </div>
+      {/* Sección "Radar del jardín" (cert-radar, Requirement 3.5): termina con el apartado de radar lleno. */}
+      <GuideRadar />
+    </div>
   );
 }

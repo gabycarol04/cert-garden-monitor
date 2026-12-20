@@ -129,7 +129,38 @@ export const es = {
     radarFullTitle: 'Cuando el radar está lleno',
     radarFullBody:
       'El radar admite un número fijo de pestañas a la vez, para que siga siendo rápido para todas las personas que lo usan. Cada pestaña con el Radar abierto ocupa un lugar, y ese lugar se libera cuando alguien cierra el Radar o lo deja oculto más de 5 minutos. Si ves el aviso, espera unos minutos y pulsa "Reintentar". También se puede llenar cuando muchas personas usan listas de flores protegidas distintas: en ese caso, "Usar la lista inicial" comparte el trabajo con las demás.',
-    sampleTitle: 'Jardín de muestra',
+    radarIntro:
+      'El Radar del jardín muestra, casi en tiempo real, los certificados HTTPS que se publican en el mundo. Te avisa cuando alguno se parece a una de tus marcas o es nuevo para uno de tus dominios.',
+    radarCtTitle: 'Qué es Certificate Transparency',
+    radarCtBody:
+      'Certificate Transparency (CT) es un sistema de registros públicos donde las autoridades certificadoras anotan cada certificado HTTPS que emiten. Cualquiera puede leer esos registros, así que sirven para descubrir certificados que nadie esperaba, por ejemplo uno emitido para un dominio que imita a una marca.',
+    radarColorsTitle: 'Qué significa cada color del flujo',
+    radarColorsBody: 'Cada fila del flujo es un certificado. El color nunca va solo: también cambian el ícono, la etiqueta y el borde, para que se distingan sin depender del color.',
+    radarColorSeed: 'Gris, sin ícono: una semilla, es decir, un certificado normal que no tiene que ver contigo.',
+    radarColorWeed: 'Ámbar, con borde continuo y un triángulo de alerta: una maleza imitadora, es decir, un dominio sospechoso que se parece a una de tus marcas.',
+    radarColorSprout: 'Celeste, con borde punteado y un brote: un brote en tu terreno, es decir, una emisión inesperada: un certificado nuevo para uno de tus dominios.',
+    radarTermsTitle: 'Los nombres del jardín y su término técnico',
+    radarTerms: [
+      { name: 'Semilla', technical: 'certificado nuevo, o Evento', body: 'Un certificado TLS recién publicado en los registros de Certificate Transparency. El flujo muestra solo una muestra de unas 10 por segundo.' },
+      { name: 'Maleza imitadora', technical: 'dominio sospechoso', body: 'Un dominio que se parece a una marca de tu lista. Los hallazgos son automáticos y pueden ser falsos positivos: no visites los dominios sospechosos.' },
+      { name: 'Brote en tu terreno', technical: 'emisión inesperada', body: 'Un certificado nuevo para uno de tus dominios.' },
+      { name: 'Flores protegidas', technical: 'lista de vigilancia', body: 'Las marcas, con sus dominios oficiales, que el radar vigila. Un dominio oficial nunca se marca como maleza.' },
+      { name: 'Invernadero', technical: 'modo demo', body: 'El radar reproduce certificados grabados en lugar de los reales. No necesita internet ni una fuente configurada.' },
+    ],
+    radarSproutTitle: 'Qué es un brote en tu terreno',
+    radarSproutBody:
+      'Es un certificado nuevo emitido para uno de los dominios de "Mis dominios" (o, si no tienes ninguno, de la lista de ejemplo). Es normal cuando tú o tu proveedor renuevan un certificado, y una alerta si nadie lo pidió. Un brote tiene prioridad sobre una maleza, y se guarda en este navegador para que lo revises después.',
+    radarSignalsTitle: 'Por qué se marca una maleza imitadora',
+    radarSignalsIntro:
+      'El radar suma puntos por cada señal que encuentra y marca el dominio si llega al umbral (70 de 100 por defecto, y se puede ajustar). Los ejemplos usan la marca "paypal", y los dominios aparecen neutralizados: el último punto se escribe [.] para que nadie los abra por accidente.',
+    radarSignals: [
+      { title: 'La marca está dentro del nombre', body: 'La marca aparece como palabra del dominio (50 puntos) o pegada a otra palabra (40).', example: 'paypal-login.example' },
+      { title: 'Caracteres parecidos', body: 'Un número o letras que se confunden con otros, como 1 por l, 0 por o, rn por m o vv por w (75 puntos).', example: 'paypa1-cuenta.example' },
+      { title: 'Una letra de diferencia', body: 'El nombre está a una letra de la marca, solo en marcas de 5 letras o más (60 puntos).', example: 'paypall.example' },
+      { title: 'Letras de otro alfabeto', body: 'Usa letras que se ven iguales pero son de otro alfabeto, como la "а" cirílica en lugar de la "a" latina (85 puntos).', example: 'pаypal.example' },
+      { title: 'Palabras que generan confianza', body: 'La marca junto a palabras como login, verificar, cuenta, soporte o pago (suma 25, solo si hay otra señal).', example: 'paypal-verificar-cuenta.example' },
+      { title: 'Estructura rara', body: 'Cuatro o más subdominios antes del nombre principal, o tres o más guiones en una parte (suma 15, solo si hay otra señal).', example: 'paypal.cuenta.segura.verifica.example' },
+    ],    sampleTitle: 'Jardín de muestra',
     sampleNote: 'Ejemplo con datos simulados: así se ve un jardín con plantas en todos los estados.',
     sampleBadge: 'Ejemplo',
   },
@@ -241,6 +272,7 @@ export const es = {
       guide: 'Ver la guía',
       close: 'Entendido',
     },
+    help: 'Ayuda: qué muestra el radar',
     status: {
       label: 'Estado de la conexión',
       connecting: 'Conectando…',
