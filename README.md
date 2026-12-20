@@ -43,14 +43,20 @@ La app también incluye una **Guía** con todos los estados y un jardín de mues
 
 ## Capturas
 
-| | |
-|---|---|
-| ![Jardín en modo oscuro](docs/img/jardin-oscuro.png) | ![Vista Lista](docs/img/lista.png) |
-| **Modo oscuro.** El mismo jardín, con colores pensados para leerse bien de noche. | **Lista.** Tabla ordenable por dominio, emisor, vencimiento, días restantes o estado, con reportes CSV y PDF. |
-| ![Vista Mis dominios](docs/img/mis-dominios.png) | ![Vista Guía](docs/img/guia.png) |
-| **Mis dominios.** Agregar, pegar o importar dominios con vista previa, y exportar la lista o un reporte. | **Guía.** Qué significa cada estado y un jardín de muestra con una planta de cada tipo. |
-| ![Radar del jardín](docs/img/radar.png) | ![Radar del jardín en modo oscuro](docs/img/radar-oscuro.png) |
-| **Radar.** En Modo demo, con una maleza imitadora (ámbar) y un brote en tu terreno (celeste) entre las semillas. | **Radar en modo oscuro.** Los mismos colores, con el contraste pensado para la noche. |
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/img/jardin-oscuro.png" alt="Jardín en modo oscuro"><br><b>Modo oscuro.</b> El mismo jardín, con colores pensados para leerse bien de noche.</td>
+    <td width="50%" valign="top"><img src="docs/img/lista.png" alt="Vista Lista"><br><b>Lista.</b> Tabla ordenable por dominio, emisor, vencimiento, días restantes o estado, con reportes CSV y PDF.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/img/mis-dominios.png" alt="Vista Mis dominios"><br><b>Mis dominios.</b> Agregar, pegar o importar dominios con vista previa, y exportar la lista o un reporte.</td>
+    <td width="50%" valign="top"><img src="docs/img/guia.png" alt="Vista Guía"><br><b>Guía.</b> Qué significa cada estado y un jardín de muestra con una planta de cada tipo.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/img/radar.png" alt="Radar del jardín"><br><b>Radar.</b> En Modo demo, con una maleza imitadora (ámbar) y un brote en tu terreno (celeste) entre las semillas.</td>
+    <td width="50%" valign="top"><img src="docs/img/radar-oscuro.png" alt="Radar del jardín en modo oscuro"><br><b>Radar en modo oscuro.</b> Los mismos colores, con el contraste pensado para la noche.</td>
+  </tr>
+</table>
 
 <p align="center">
   <img src="docs/img/jardin-muestra.png" alt="Jardín de muestra de la Guía, con una planta en cada estado"><br>
