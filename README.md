@@ -252,6 +252,13 @@ Necesita internet, porque revisa los sitios reales, y el navegador de Playwright
 
 Next.js (App Router) · TypeScript · Tailwind CSS · Node.js `tls` · Vitest · Playwright
 
+## Problemas conocidos
+
+Pendientes para la próxima iteración, registrados en las tareas 26 a 28 de [`.kiro/specs/cert-radar/tasks.md`](.kiro/specs/cert-radar/tasks.md):
+
+- **El menú del filtro "Emisor" se sale de la pantalla.** Se abre hacia la derecha, se sale por el borde, corta los nombres y varios "Let's Encrypt…" se ven iguales. Debería abrirse hacia la izquierda, mostrar el nombre completo y desplazarse por dentro.
+- **Falta una auditoría de seguridad independiente.** El código tiene pruebas de seguridad propias, pero todavía no lo revisó una herramienta o una persona que no lo haya escrito.
+- **La revisión manual en el navegador quedó parcial.** Falta terminarla en escritorio, móvil, modo oscuro y solo con el teclado.
 ## Limitaciones conocidas del Radar
 
 - **La detección es conservadora:** prioriza no dar falsas alarmas sobre detectarlo todo (17 de 25 imitaciones en la validación, y ningún falso positivo). Ver [Cómo se construyó el Radar](#cómo-se-construyó-el-radar).

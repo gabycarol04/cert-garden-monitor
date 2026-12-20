@@ -462,3 +462,17 @@
   - [x] 25.1 `npm run lint`, `npm test`, `npm run test:integration`, `npm run test:e2e` y `npm run test:perf` sin errores. El conjunto de validación queda probado o pendiente, según la tarea 12.
   - [x] 25.2 Skill `spec-sync` sobre cert-radar y cert-garden-monitor.
   - [ ] 25.3 Revisión manual en el navegador: escritorio, móvil, modo oscuro y solo teclado.
+## Próxima iteración (registrado el 2026-12-19)
+- [ ] 26. Bug: el menú del filtro "Emisor" se sale de la pantalla por la derecha
+  - Qué pasa: al abrirlo, el menú se sale por el borde derecho, corta los nombres de los emisores y varios "Let's Encrypt…" se ven iguales, así que no se puede saber cuál se elige.
+  - Qué debe pasar: se abre hacia la izquierda, dentro de la pantalla; muestra el nombre completo de cada emisor (con varias líneas si hace falta); y tiene desplazamiento interno cuando hay muchos.
+  - Pruebas end-to-end: en escritorio y a 375 px, el menú queda dentro de la pantalla, no hay desplazamiento horizontal de la página, cada nombre se ve entero y la lista se desplaza por dentro.
+  - _Requirements: 5.3, 11.5_
+- [ ] 27. Auditoría de seguridad con una herramienta independiente
+  - Revisar el Radar y el MVP con una herramienta o un revisor que no haya escrito el código: la cookie de sesión, las rutas de la API, la validación de entradas, el bloqueo de IPs privadas, los límites de capacidad y que no se escriban datos sensibles en los logs.
+  - Registrar los hallazgos y cada corrección como una tarea propia, ligada a su requisito.
+  - _Requirements: 10.1–10.16; MVP 9_
+- [ ] 28. Completar la revisión manual en el navegador
+  - La revisión de las tareas 25.3 de esta spec y 12.4 del MVP quedó parcial: falta terminarla en escritorio, móvil, modo oscuro y solo con el teclado.
+  - Al terminar, marcar 25.3, 25 y la 12.4 del MVP, y registrar como tarea nueva cada problema que aparezca (como la 26).
+  - _Requirements: 11.3, 11.5, 13; MVP 12_
