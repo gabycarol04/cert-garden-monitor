@@ -2,8 +2,9 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { INITIAL_CONNECTION, RadarClient, type ConnectionInfo, type DetailResult } from '@/lib/client/radar-client';
 import { addEmission, radarMyDomains } from '@/lib/client/radar-emissions';
-import { pushMatch, pushRow, shouldAnnounce, type FeedRow } from '@/lib/client/radar-feed';
-import { RADAR_FINDINGS_IN_BROWSER, RADAR_RETURN_NOTICE_MS } from '@/lib/config/radar-limits';
+import { batchFindings, batchRows, summarizeBatch, type BufferedMessage } from '@/lib/client/radar-batch';
+import type { FeedRow } from '@/lib/client/radar-feed';
+import { RADAR_BATCH_MS, RADAR_RETURN_NOTICE_MS } from '@/lib/config/radar-limits';
 import { INITIAL_WATCHLIST } from '@/lib/radar-shared/initial-watchlist';
 import { domainsStore } from '@/lib/storage/local-store';
 import { emissionsStore, radarModeStore, thresholdStore, watchlistStore } from '@/lib/storage/radar-store';
@@ -95,6 +96,39 @@ export function RadarProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let lastAnnouncedAt: number | null = null;
+    // Los mensajes del flujo se juntan y se aplican a la pantalla todos a la vez, como máximo cada 100 ms: el
+    // resultado es el mismo que aplicarlos de a uno, pero la vista se redibuja 10 veces por segundo y no 45
+    // (Requirement 11.1). Las filas, los Hallazgos, el anuncio y la notificación de brotes se calculan en radar-batch.ts.
+    let buffer: BufferedMessage[] = [];
+    let flushTimer: ReturnType<typeof setTimeout> | null = null;
+    const flush = () => {
+      if (flushTimer) clearTimeout(flushTimer);
+      flushTimer = null;
+      if (buffer.length === 0) return;
+      const batch = buffer;
+      buffer = [];
+      setRows((current) => batchRows(current, batch));
+      if (!batch.some((m) => m.kind === 'finding')) return;
+      setFindings((current) => batchFindings(current, batch));
+      const summary = summarizeBatch(batch, lastAnnouncedAt);
+      lastAnnouncedAt = summary.lastAnnouncedAt;
+      if (summary.weeds > 0) setWeeds((n) => n + summary.weeds);
+      if (summary.emissions.length > 0) {
+        setSprouts((n) => n + summary.emissions.length);
+        // Se guardan en el navegador para revisarlos después de cerrar la app (Requirement 8.4).
+        let stored = emissionsStore.get();
+        for (const emission of summary.emissions) stored = addEmission(stored, emission);
+        emissionsStore.set(stored);
+        // Una sola notificación: si ya hay una visible, se agrupa (Requirement 8.2).
+        const latest = summary.emissions[summary.emissions.length - 1];
+        setToast((current) => ({ latest, count: (current?.count ?? 0) + summary.emissions.length }));
+      }
+      if (summary.announce) setAnnounced(summary.announce);
+    };
+    const enqueue = (message: BufferedMessage) => {
+      buffer.push(message);
+      flushTimer ??= setTimeout(flush, RADAR_BATCH_MS);
+    };
     // Reenvía la Lista de vigilancia. Con los grupos llenos el servidor responde 429 y se queda con la
     // anterior: el cambio ya está guardado en este navegador, y se avisa (Requirement 10.13).
     const sendWatchlist = async (target: RadarClient) => {
@@ -118,37 +152,22 @@ export function RadarProvider({ children }: { children: ReactNode }) {
       onMessage: (message) => {
         switch (message.event) {
           case 'sample':
-            setRows((current) => pushRow(current, { event: message.data, finding: null }));
+            enqueue({ kind: 'sample', event: message.data });
             break;
           case 'match': {
             const q = searchRef.current;
-            if (q !== null) setRows((current) => pushMatch(current, message.data, q));
+            if (q !== null) enqueue({ kind: 'match', event: message.data, q });
             break;
           }
-          case 'finding': {
-            const finding = message.data;
-            setRows((current) => pushRow(current, { event: finding.event, finding }));
-            setFindings((current) => pushRow(current, finding, RADAR_FINDINGS_IN_BROWSER));
-            if (finding.kind === 'suspicious') setWeeds((n) => n + 1);
-            if (finding.kind === 'emission') {
-              setSprouts((n) => n + 1);
-              // Se guarda en el navegador para revisarla después de cerrar la app (Requirement 8.4).
-              emissionsStore.set(addEmission(emissionsStore.get(), finding));
-              // Una sola notificación: si ya hay una visible, se agrupa (Requirement 8.2).
-              setToast((current) => ({ latest: finding, count: (current?.count ?? 0) + 1 }));
-            }
-            const now = Date.now();
-            if (shouldAnnounce(lastAnnouncedAt, now)) {
-              lastAnnouncedAt = now;
-              setAnnounced(finding);
-            }
-            break;
-          }
-          case 'counters':
+          case 'finding':
+            enqueue({ kind: 'finding', finding: message.data, at: Date.now() });
+            break;          case 'counters':
             setCounters(message.data);
             break;
           case 'ready':
           case 'status': {
+            // Lo que ya llegó se aplica antes, para que un cambio de modo no mezcle filas de un modo con las del otro.
+            flush();
             const { mode } = message.data;
             // Al cambiar de modo, el flujo del modo anterior se quita: no se mezclan certificados reales con grabados.
             if (shownModeRef.current !== null && shownModeRef.current !== mode) setRows([]);
@@ -200,6 +219,7 @@ export function RadarProvider({ children }: { children: ReactNode }) {
     return () => {
       window.removeEventListener('pagehide', onHide);
       window.removeEventListener('pageshow', onShow);
+      if (flushTimer) clearTimeout(flushTimer);
       unsubscribeDomains();
       unsubscribeWatchlist();
       unsubscribeThreshold();

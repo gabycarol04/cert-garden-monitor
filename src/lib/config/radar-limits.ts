@@ -34,6 +34,8 @@ export const RADAR_COUNTER_WINDOW_S = 60;
 /** Como máximo un Hallazgo anunciado al lector de pantalla cada tantos milisegundos (Requirement 11.4). */
 export const RADAR_ANNOUNCE_EVERY_MS = 10_000;
 
+/** Los mensajes del Radar se juntan y se aplican a la pantalla como máximo cada tantos milisegundos (Requirement 11.1). */
+export const RADAR_BATCH_MS = 100;
 // --- Búsqueda (Requirement 5) ---
 
 export const RADAR_SEARCH_MIN = 3;

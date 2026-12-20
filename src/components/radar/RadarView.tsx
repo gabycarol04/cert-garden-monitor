@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import type { FeedRow } from '@/lib/client/radar-feed';
 import { RADAR_SEARCH_DEBOUNCE_MS } from '@/lib/config/radar-limits';
 import { onlyFindingsStore } from '@/lib/storage/radar-store';
@@ -44,8 +44,11 @@ function RadarLayout() {
     return () => clearTimeout(timer);
   }, [text, setSearch]);
   const share = (kind: 'suspicious' | 'emission') => (rows.length === 0 ? 0 : rows.filter((r) => r.finding?.kind === kind).length / rows.length);
-  const visible = (row: FeedRow) =>
-    (search === null || row.match === search) && (!onlyFindings || row.finding !== null) && (issuers.size === 0 || issuers.has(row.event.issuer));
+  // Estable mientras no cambien los filtros: así la lista del flujo no se arma de nuevo con cada mensaje.
+  const visible = useCallback(
+    (row: FeedRow) => (search === null || row.match === search) && (!onlyFindings || row.finding !== null) && (issuers.size === 0 || issuers.has(row.event.issuer)),
+    [search, onlyFindings, issuers],
+  );
   return (
     <div className="flex flex-col gap-4">
       <SeedStrip eventsLast60s={counters?.eventsLast60s ?? 0} weedShare={share('suspicious')} sproutShare={share('emission')} />

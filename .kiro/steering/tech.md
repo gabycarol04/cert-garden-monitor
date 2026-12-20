@@ -41,7 +41,8 @@ Del Radar (cert-radar). Cada uno se agrega en la tarea que lo construye:
 
 - `npm run radar:demo-data`: genera el archivo del Modo demo (tarea 2).
 - `npm run radar:validation-check` y `npm run radar:validation-hash -- --reason "<motivo>"`: revisan el conjunto de validación y regeneran su huella (tarea 11).
-- `npm run test:perf`: pruebas de rendimiento del Radar, aparte de `npm test`, `npm run test:integration` y `npm run test:e2e` (tarea 23).
+- `npm run test:perf`: pruebas de rendimiento del Radar (el Req 7.6 con el servidor y la latencia del Req 11.1 con el navegador), aparte de `npm test`, `npm run test:integration` y `npm run test:e2e`; tarda unos minutos (tarea 23).
+- `npm run test:soak`: la prueba de memoria del Radar (Req 11.2): lo deja abierto 30 minutos y compara la memoria con la de los 5 minutos. Dura unos 31 minutos, por eso va aparte de todo lo demás y no forma parte de `npm run test:perf` (tarea 23).
 
 ## Reglas
 

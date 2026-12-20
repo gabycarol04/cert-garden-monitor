@@ -192,7 +192,10 @@ npm test                  # lógica, sin internet
 npm run test:integration  # conexión real con badssl.com y github.com (necesita internet)
 npm run test:e2e          # navegador real: menú, vistas y gestión de dominios
 npm run lint              # estilo y tipos
+npm run test:perf         # rendimiento del Radar (servidor y latencia); tarda unos minutos
+npm run test:soak         # memoria del Radar durante 30 minutos; dura unos 31 minutos
 ```
+`test:perf` y `test:soak` no forman parte de `npm test` ni de `npm run test:e2e`. Construyen la app y la arrancan en los puertos 3200 y 3201, así que no choca con un `npm run dev` abierto.
 
 La primera vez, antes de `npm run test:e2e`, instala el navegador de pruebas:
 

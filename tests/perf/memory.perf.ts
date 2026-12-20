@@ -6,7 +6,6 @@ import { expect, test, type CDPSession, type Page } from '@playwright/test';
  * servidor del puerto 3201. Mide la memoria de JavaScript que sigue en uso después de pedir una limpieza
  * (`HeapProfiler.collectGarbage`), que es lo que de verdad retiene la página. Dura unos 31 minutos.
  */
-const BASE = 'http://localhost:3201';
 const MINUTE = 60_000;
 const MAX_RATIO = 1.5;
 
@@ -24,7 +23,7 @@ test('Req 11.2: tras 30 minutos a 20 Eventos por segundo, la memoria es como má
   const client = await page.context().newCDPSession(page);
   await client.send('Performance.enable');
   await page.addInitScript(() => localStorage.setItem('cgm.radar.introDismissed', 'true'));
-  await page.goto(`${BASE}/radar`);
+  await page.goto('/radar');
   await expect(page.getByRole('list', { name: 'Flujo de certificados' }).getByRole('listitem').first()).toBeVisible();
 
   const started = Date.now();

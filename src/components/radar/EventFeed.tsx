@@ -1,6 +1,6 @@
 'use client';
 import { AlertTriangle, Download, Languages, Pause, Play, Sprout } from 'lucide-react';
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { buildRadarCsv } from '@/lib/client/radar-csv';
 import { formatClock, type FeedRow } from '@/lib/client/radar-feed';
 import { downloadFile, fileDate } from '@/lib/client/report';
@@ -19,8 +19,13 @@ type PauseReason = 'button' | 'hover' | 'focus' | 'detail';
  * Una maleza imitadora se resalta en ámbar con borde continuo, un ícono de alerta, su etiqueta y la
  * marca imitada, y sus dominios se muestran neutralizados (Requirements 4.8, 4.9 y 7.7). Un brote en
  * tu terreno se resalta en celeste con borde punteado, el ícono de un brote y su etiqueta (4.7 y 4.11).
+ *
+ * Está memorizada (Requirement 11.1): una fila ya dibujada no se vuelve a dibujar cuando llega otra, porque su
+ * fila (
+ow), su posición y las funciones que recibe no cambian. Solo se redibuja si cambia el idioma o si
+ * pasa a ser, o deja de ser, la fila con el foco.
  */
-function EventRow({ row, active, onFocus, onOpen }: { row: FeedRow; active: boolean; onFocus: () => void; onOpen: () => void }) {
+const EventRow = memo(function EventRow({ row, index, active, onFocusRow, onOpenRow }: { row: FeedRow; index: number; active: boolean; onFocusRow: (index: number) => void; onOpenRow: (row: FeedRow) => void }) {
   const { t, locale } = useI18n();
   const f = t.radar.feed;
   const { event, finding } = row;
@@ -30,13 +35,13 @@ function EventRow({ row, active, onFocus, onOpen }: { row: FeedRow; active: bool
   return (
     <li
       tabIndex={active ? 0 : -1}
-      onFocus={onFocus}
+      onFocus={() => onFocusRow(index)}
       // Requirement 9.1 y 11.3: un clic o Enter abre el detalle.
-      onClick={onOpen}
+      onClick={() => onOpenRow(row)}
       onKeyDown={(e) => {
         if (e.key === 'Enter') {
           e.preventDefault();
-          onOpen();
+          onOpenRow(row);
         }
       }}
       data-event-id={event.id}
@@ -88,7 +93,7 @@ function EventRow({ row, active, onFocus, onOpen }: { row: FeedRow; active: bool
       </span>
     </li>
   );
-}
+});
 /**
  * Flujo de certificados (cert-radar, Requirements 4.1 a 4.5, 4.10, 9.1, 9.4 y 11.3). Las filas nuevas van
  * arriba. Mientras está en pausa, por el botón, por el cursor encima o por el foco del teclado, se
@@ -112,7 +117,7 @@ export function EventFeed({ visible }: { visible?: (row: FeedRow) => boolean }) 
   }, [rows]);
 
   // Con actualizaciones en función del valor anterior, porque abrir el detalle y mover el foco pasan a la vez.
-  const setReason = (reason: PauseReason, on: boolean) => {
+  const setReason = useCallback((reason: PauseReason, on: boolean) => {
     setReasons((prev) => {
       if (prev.has(reason) === on) return prev;
       const next = new Set(prev);
@@ -122,21 +127,25 @@ export function EventFeed({ visible }: { visible?: (row: FeedRow) => boolean }) 
       if (prev.size > 0 && next.size === 0) setFrozen(null);
       return next;
     });
-  };
+  }, []);
 
   // Requirements 9.1 y 9.4: el detalle pausa el flujo y, al cerrarlo, se reanuda si no estaba en pausa por otro motivo.
-  const openDetail = (row: FeedRow) => {
-    setReason('detail', true);
-    setDetail(row);
-  };
+  const openDetail = useCallback(
+    (row: FeedRow) => {
+      setReason('detail', true);
+      setDetail(row);
+    },
+    [setReason],
+  );
   const closeDetail = () => {
     setDetail(null);
     setReason('detail', false);
   };
 
   // Los filtros del navegador (Requirement 5) se aplican sobre lo recibido; los contadores no cambian.
+  // Con el flujo en pausa, rozen no cambia: la lista visible tampoco, y no se toca (Requirement 11.1).
   const received = frozen ?? rows;
-  const shown = visible ? received.filter(visible) : received;
+  const shown = useMemo(() => (visible ? received.filter(visible) : received), [received, visible]);
   const manual = reasons.has('button');
   const activeIndex = Math.min(active, Math.max(0, shown.length - 1));
 
@@ -148,6 +157,11 @@ export function EventFeed({ visible }: { visible?: (row: FeedRow) => boolean }) 
     e.currentTarget.querySelectorAll<HTMLElement>(':scope > li')[next]?.focus();
   };
 
+  // Las filas se arman de nuevo solo si cambia lo que se ve; con el flujo en pausa, no se recorre la lista.
+  const items = useMemo(
+    () => shown.map((row, i) => <EventRow key={row.event.id} row={row} index={i} active={i === activeIndex} onFocusRow={setActive} onOpenRow={openDetail} />),
+    [shown, activeIndex, openDetail],
+  );
   return (
     <section aria-labelledby="radar-feed" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -194,9 +208,7 @@ export function EventFeed({ visible }: { visible?: (row: FeedRow) => boolean }) 
           onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setReason('focus', false)}
           className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white dark:divide-stone-800 dark:border-stone-800 dark:bg-stone-900"
         >
-          {shown.map((row, i) => (
-            <EventRow key={row.event.id} row={row} active={i === activeIndex} onFocus={() => setActive(i)} onOpen={() => openDetail(row)} />
-          ))}
+          {items}
         </ol>
       )}
       {detail && <EventDetail key={detail.event.id} row={detail} onClose={closeDetail} />}

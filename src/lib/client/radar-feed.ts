@@ -28,9 +28,17 @@ export function pushRow<T>(rows: readonly T[], row: T, max = RADAR_FEED_ROWS): T
   return next;
 }
 
+/** Un formateador por idioma: crear uno cuesta mucho más que usarlo, y cada fila del flujo lo necesita. */
+const clockFormats = new Map<string, Intl.DateTimeFormat>();
+
 /** Hora local del navegador en HH:MM:SS, sin AM/PM (Requirement 4.1). */
 export function formatClock(iso: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
+  let format = clockFormats.get(locale);
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+    clockFormats.set(locale, format);
+  }
+  return format.format(new Date(iso));
 }
 
 /**

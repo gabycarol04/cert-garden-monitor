@@ -428,7 +428,7 @@
     - end-to-end: el contador oculto con 0 y visible con un valor simulado, y el aviso de cada nivel.
   - _Requirements: 10.17, 10.18, 10.21, 10.22_
 
-- [ ] 23. Pruebas de rendimiento (`npm run test:perf`)
+- [x] 23. Pruebas de rendimiento (`npm run test:perf`)
   - `playwright.perf.config.ts` (puerto 3200, `RADAR_DEMO_RATE=500`) y `tests/perf/*.perf.ts`:
     - 7.6, con 10 sesiones en 10 grupos distintos de 50 marcas;
     - 11.1, con respuesta en menos de 100 ms en 19 de 20 intentos;
