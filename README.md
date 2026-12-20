@@ -49,9 +49,9 @@ La app también incluye una **Guía** con todos los estados y un jardín de mues
 | **Modo oscuro.** El mismo jardín, con colores pensados para leerse bien de noche. | **Lista.** Tabla ordenable por dominio, emisor, vencimiento, días restantes o estado, con reportes CSV y PDF. |
 | ![Vista Mis dominios](docs/img/mis-dominios.png) | ![Vista Guía](docs/img/guia.png) |
 | **Mis dominios.** Agregar, pegar o importar dominios con vista previa, y exportar la lista o un reporte. | **Guía.** Qué significa cada estado y un jardín de muestra con una planta de cada tipo. |
-
 | ![Radar del jardín](docs/img/radar.png) | ![Radar del jardín en modo oscuro](docs/img/radar-oscuro.png) |
 | **Radar.** En Modo demo, con una maleza imitadora (ámbar) y un brote en tu terreno (celeste) entre las semillas. | **Radar en modo oscuro.** Los mismos colores, con el contraste pensado para la noche. |
+
 <p align="center">
   <img src="docs/img/jardin-muestra.png" alt="Jardín de muestra de la Guía, con una planta en cada estado"><br>
   <b>Jardín de muestra.</b> El ejemplo de la Guía, con datos simulados: una planta en cada estado, de la podrida a las sanas.
@@ -89,6 +89,7 @@ Si el puerto 3000 está ocupado, usa otro:
 # macOS, Linux o WSL
 PORT=3001 npm run dev
 ```
+
 ```powershell
 # Windows (PowerShell)
 $env:PORT=3001; npm run dev
@@ -117,14 +118,19 @@ npm run check -- --json github.com          # resultado en formato JSON
 Gracias a los códigos de salida, el comando sirve para automatizar revisiones en un pipeline de CI o en una tarea programada.
 
 ## Radar del jardín
+
 Abre la app (`npm run dev`) y entra a **Radar** en el menú, o a `http://localhost:3000/radar`. La primera vez aparece una explicación breve; el botón **(?)** de arriba a la derecha la vuelve a abrir cuando quieras. La sección **Radar del jardín** de la [Guía](http://localhost:3000/guia#radar) explica Certificate Transparency, cada término y cada señal de sospecha, con ejemplos.
+
 | En el flujo | Qué es | Cómo se reconoce |
 |---|---|---|
 | **Semilla** (certificado nuevo) | Un certificado normal que se acaba de publicar. | Gris, sin ícono. |
 | **Maleza imitadora** (dominio sospechoso) | Un dominio que se parece a una de tus marcas ("flores protegidas"). | Ámbar, borde continuo y un triángulo de alerta. |
 | **Brote en tu terreno** (emisión inesperada) | Un certificado nuevo para uno de tus dominios. | Celeste, borde punteado y un brote. |
+
 Los hallazgos son automáticos y pueden ser falsos positivos: no visites los dominios sospechosos (el radar los muestra con el último punto como `[.]`).
+
 **Modo demo ("Invernadero").** Sin configurar nada, el Radar reproduce certificados grabados e inventados (el archivo `data/radar/demo-events.jsonl`, que se regenera con `npm run radar:demo-data`). No necesita internet. Para ver certificados reales, mira la sección siguiente: se activa con la variable `CT_SOURCE_URL`.
+
 ## Ver certificados reales en el Radar
 
 Sin configurar nada, el Radar funciona en **Modo demo** ("Invernadero"): reproduce certificados grabados e inventados, y no necesita internet. Para ver los certificados que se emiten de verdad, el Radar se conecta a un servidor de [Certificate Transparency](https://certificate.transparency.dev/) compatible con CertStream. Lo más simple es levantar uno propio con [`certstream-server-go`](https://github.com/d-Rickyy-b/certstream-server-go).
@@ -259,6 +265,7 @@ Pendientes para la próxima iteración, registrados en las tareas 26 a 28 de [`.
 - **El menú del filtro "Emisor" se sale de la pantalla.** Se abre hacia la derecha, se sale por el borde, corta los nombres y varios "Let's Encrypt…" se ven iguales. Debería abrirse hacia la izquierda, mostrar el nombre completo y desplazarse por dentro.
 - **Falta una auditoría de seguridad independiente.** El código tiene pruebas de seguridad propias, pero todavía no lo revisó una herramienta o una persona que no lo haya escrito.
 - **La revisión manual en el navegador quedó parcial.** Falta terminarla en escritorio, móvil, modo oscuro y solo con el teclado.
+
 ## Limitaciones conocidas del Radar
 
 - **La detección es conservadora:** prioriza no dar falsas alarmas sobre detectarlo todo (17 de 25 imitaciones en la validación, y ningún falso positivo). Ver [Cómo se construyó el Radar](#cómo-se-construyó-el-radar).
