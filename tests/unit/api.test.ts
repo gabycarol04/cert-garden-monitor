@@ -66,7 +66,7 @@ describe('Requirement 9.2: validación de la petición', () => {
 });
 
 describe('Requirement 5: errores del Verificador', () => {
-  it('Req 5.6: un dominio que no resuelve por DNS es ERROR dns_error', async () => {
+  it('Req 5.6 y 7.5: un dominio que no resuelve por DNS es ERROR dns_error', async () => {
     const resolve: Resolver = async () => {
       throw Object.assign(new Error('ENOTFOUND'), { code: 'ENOTFOUND' });
     };
@@ -76,7 +76,7 @@ describe('Requirement 5: errores del Verificador', () => {
     });
   });
 
-  it('Req 5.5: si no termina en el tiempo máximo es ERROR timeout', async () => {
+  it('Req 5.5 y 7.5: si no termina en el tiempo máximo es ERROR timeout', async () => {
     const resolve: Resolver = () => new Promise((r) => setTimeout(() => r(['8.8.8.8']), 5_000));
     const result = await checkDomain('lento.example.com', 443, { now, resolve, timeoutMs: 50 });
     expect(result).toMatchObject({ status: 'ERROR', error: 'timeout' });

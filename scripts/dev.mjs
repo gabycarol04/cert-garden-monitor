@@ -19,7 +19,8 @@ if (!(await isPortFree(port))) {
   El puerto ${port} ya está ocupado por otro programa.
 
   Para usar otro puerto, ejecuta por ejemplo:
-      PORT=3001 npm run dev
+      PORT=3001 npm run dev            (macOS, Linux o WSL)
+      $env:PORT=3001; npm run dev      (Windows, PowerShell)
   y abre http://localhost:3001
 `);
   process.exit(1);

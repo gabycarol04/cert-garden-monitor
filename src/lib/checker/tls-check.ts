@@ -85,7 +85,9 @@ function handshake(ip: string, port: number, servername: string, signal: AbortSi
   });
 }
 
-function readName(dn: string, key: string): string | null {
+/** Lee un campo de un nombre (subject o issuer). Node devuelve undefined si el nombre está vacío (Requirement 5.10). */
+function readName(dn: string | undefined, key: string): string | null {
+  if (!dn) return null;
   for (const line of dn.split('\n')) {
     const idx = line.indexOf('=');
     if (idx > 0 && line.slice(0, idx) === key) return line.slice(idx + 1);
@@ -98,7 +100,8 @@ export function buildResult(host: string, port: number, raw: Buffer, authError: 
   const notAfter = cert.validToDate;
   const notBefore = cert.validFromDate;
   const commonName = readName(cert.subject, 'CN');
-  const issuer = readName(cert.issuer, 'CN') ?? readName(cert.issuer, 'O') ?? cert.issuer.replace(/\n/g, ', ');
+  const issuer =
+    readName(cert.issuer, 'CN') ?? readName(cert.issuer, 'O') ?? (cert.issuer ? cert.issuer.replace(/\n/g, ', ') : null);
   const san = (cert.subjectAltName ?? '')
     .split(', ')
     .filter((entry) => entry.startsWith('DNS:'))

@@ -12,9 +12,15 @@
     "start": "next start",
     "test": "vitest run",
     "test:unit": "vitest run tests/unit",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:e2e": "playwright test",
+    "test:perf": "vitest run --config vitest.perf.config.ts && playwright test --config playwright.perf.config.ts",
+    "test:soak": "playwright test --config playwright.soak.config.ts",
     "check": "tsx scripts/check.ts",
     "screenshots": "tsx scripts/screenshots.ts",
+    "radar:demo-data": "tsx scripts/generate-demo-events.ts",
+    "radar:validation-check": "tsx scripts/radar-validation.ts check",
+    "radar:validation-hash": "tsx scripts/radar-validation.ts hash",
     "lint": "eslint . && tsc --noEmit",
     "format": "prettier --write ."
   },
@@ -22,7 +28,9 @@
     "lucide-react": "^1.88.0",
     "next": "^16.5.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "tldts": "7.6.6",
+    "ws": "8.23.2"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",
@@ -30,6 +38,7 @@
     "@types/node": "^24",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/ws": "8.18.2",
     "eslint": "^9",
     "eslint-config-next": "^16.5.0",
     "prettier": "^3",

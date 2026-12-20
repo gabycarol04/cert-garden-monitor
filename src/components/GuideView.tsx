@@ -4,6 +4,7 @@ import { SAMPLE_GARDEN } from '@/lib/client/sample-garden';
 import { STATUS_ORDER } from '@/lib/health/classify';
 import { useI18n } from './I18nProvider';
 import { PlantCard } from './PlantCard';
+import { GuideRadar } from './radar/GuideRadar';
 import { PlantArt } from './plants/PlantArt';
 import { STATUS_ICON } from './StatusBadge';
 
@@ -63,6 +64,8 @@ export function GuideView() {
           ))}
         </ul>
       </section>
+      {/* Sección "Radar del jardín" (cert-radar, Requirement 3.5): termina con el apartado de radar lleno. */}
+      <GuideRadar />
     </div>
   );
 }

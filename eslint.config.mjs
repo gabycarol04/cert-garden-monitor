@@ -6,12 +6,19 @@ export default defineConfig([
   ...nextVitals,
   ...nextTs,
   {
-    // El Verificador solo corre en el servidor: los componentes del navegador no pueden importarlo.
+    // El Verificador y el Radar solo corren en el servidor: los componentes del navegador no pueden importarlos.
     files: ['src/components/**/*.{ts,tsx}', 'src/lib/storage/**/*.ts', 'src/lib/client/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: [{ group: ['@/lib/checker', '@/lib/checker/*'], message: 'lib/checker solo se usa en el servidor.' }] },
+        {
+          // Las dos protecciones van en este mismo bloque: un segundo bloque con esta regla para
+          // los mismos archivos reemplazaría a este y se perdería la del Verificador.
+          patterns: [
+            { group: ['@/lib/checker', '@/lib/checker/*'], message: 'lib/checker solo se usa en el servidor.' },
+            { group: ['@/lib/radar', '@/lib/radar/*'], message: 'lib/radar solo se usa en el servidor.' },
+          ],
+        },
       ],
     },
   },

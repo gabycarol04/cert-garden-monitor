@@ -1,0 +1,232 @@
+{
+  "version": 1,
+  "imitations": [
+    {
+      "domain": "paypal-resolucion-disputas.example",
+      "brand": "paypal",
+      "signal": "a"
+    },
+    {
+      "domain": "appleid-bloqueado.soporte-icloud.test",
+      "brand": "apple",
+      "signal": "a"
+    },
+    {
+      "domain": "amazonprime-renovacion-fallida.test",
+      "brand": "amazon",
+      "signal": "a"
+    },
+    {
+      "domain": "netflixhogar-actualiza-tu-pago.example",
+      "brand": "netflix",
+      "signal": "a"
+    },
+    {
+      "domain": "facebookbusiness-apelacion-cuenta.test",
+      "brand": "facebook",
+      "signal": "a"
+    },
+    {
+      "domain": "whatsappgold-descarga.example",
+      "brand": "whatsapp",
+      "signal": "a"
+    },
+    {
+      "domain": "accounts.google.com.sesion-verificada.example",
+      "brand": "google",
+      "signal": "a"
+    },
+    {
+      "domain": "netf1ix.example",
+      "brand": "netflix",
+      "signal": "b"
+    },
+    {
+      "domain": "arnazon.example",
+      "brand": "amazon",
+      "signal": "b"
+    },
+    {
+      "domain": "app1e-icloud-recuperar.test",
+      "brand": "apple",
+      "signal": "b"
+    },
+    {
+      "domain": "1nstagram-soporte.example",
+      "brand": "instagram",
+      "signal": "b"
+    },
+    {
+      "domain": "goog1e.example",
+      "brand": "google",
+      "signal": "b"
+    },
+    {
+      "domain": "what5app-verificacion.test",
+      "brand": "whatsapp",
+      "signal": "b"
+    },
+    {
+      "domain": "paypall.example",
+      "brand": "paypal",
+      "signal": "c"
+    },
+    {
+      "domain": "amazn-devoluciones.test",
+      "brand": "amazon",
+      "signal": "c"
+    },
+    {
+      "domain": "micorsoft.example",
+      "brand": "microsoft",
+      "signal": "c"
+    },
+    {
+      "domain": "instagam.test",
+      "brand": "instagram",
+      "signal": "c"
+    },
+    {
+      "domain": "whatsaap-mensajes-pendientes.example",
+      "brand": "whatsapp",
+      "signal": "c"
+    },
+    {
+      "domain": "faceboook-recuperar.test",
+      "brand": "facebook",
+      "signal": "c"
+    },
+    {
+      "domain": "xn--pypl-53dc.example",
+      "brand": "paypal",
+      "signal": "d"
+    },
+    {
+      "domain": "xn--mzon-43db.pedido-retenido.example",
+      "brand": "amazon",
+      "signal": "d"
+    },
+    {
+      "domain": "xn--fbook-4ve9a9f.test",
+      "brand": "facebook",
+      "signal": "d"
+    },
+    {
+      "domain": "xn--whatsa-web-5via.example",
+      "brand": "whatsapp",
+      "signal": "d"
+    },
+    {
+      "domain": "xn--netflx-facturacion-iip.test",
+      "brand": "netflix",
+      "signal": "d"
+    },
+    {
+      "domain": "xn--mirsft-365-licencia-swpb6d.example",
+      "brand": "microsoft",
+      "signal": "d"
+    }
+  ],
+  "legitimate": [
+    {
+      "domain": "appleseeds.org",
+      "note": "contiene \"apples\", el plural de la marca, pegado a otra palabra (Apple Seeds, sitio de historias y frases inspiradoras). Comprobado el 2026-12-15 en https://rdap.org/domain/appleseeds.org: registrador GoDaddy.com, LLC, registrado el 1997-09-25."
+    },
+    {
+      "domain": "gaggle.net",
+      "note": "se parece a \"google\": misma forma g?ggle, con dos letras distintas (Gaggle, seguridad digital para escuelas en EE. UU.). Comprobado el 2026-12-15 en https://rdap.org/domain/gaggle.net: registrador Amazon Registrar, Inc., registrado el 1999-04-23."
+    },
+    {
+      "domain": "applehill.com",
+      "note": "\"apple\" + otra palabra (Apple Hill Growers Association, granjas familiares de California). Comprobado el 2026-12-14 en https://rdap.org/domain/applehill.com: registrador Network Solutions, LLC, registrado el 2002-06-17."
+    },
+    {
+      "domain": "bigapplecircus.org",
+      "note": "contiene \"apple\" en medio (Big Apple Circus, circo de Nueva York; redirige a bigapplecircus.com). Comprobado el 2026-12-14 en https://rdap.org/domain/bigapplecircus.org: registrador NameCheap, Inc., registrado el 1996-09-16."
+    },
+    {
+      "domain": "netfleet.com",
+      "note": "empieza con \"netf\" como \"netflix\" y tiene el mismo largo (Netfleet, venta de dominios en Australia; redirige a netfleet.com.au). Comprobado el 2026-12-15 en https://rdap.org/domain/netfleet.com: registrador Above.com Pty Ltd., registrado el 1996-04-19."
+    },
+    {
+      "domain": "applegreen.com",
+      "note": "\"apple\" + otra palabra (Applegreen, cadena irlandesa de estaciones de servicio). La página pide verificación de navegador y no pude ver su contenido. Comprobado el 2026-12-15 en https://rdap.org/domain/applegreen.com: registrador Blacknight Internet Solutions Ltd., registrado el 2000-10-26."
+    },
+    {
+      "domain": "chapple.com",
+      "note": "contiene \"apple\" completo dentro de un apellido, sin separación (Chapple; el sitio ofrece cuentas de correo con el apellido, servicio de Tucows). Comprobado el 2026-12-15 en https://rdap.org/domain/chapple.com: registrador Tucows Domains Inc., registrado el 1996-06-07."
+    },
+    {
+      "domain": "fundoamazonia.gov.br",
+      "note": "contiene \"amazon\" después de otra palabra (Fundo Amazônia, fondo del gobierno de Brasil para la Amazonía). Comprobado el 2026-12-15 en https://rdap.org/domain/fundoamazonia.gov.br: servicio de registro.br, registrado el 2009-03-17; no publica registrador."
+    },
+    {
+      "domain": "amazonaid.org",
+      "note": "\"amazon\" + otra palabra, igual que una imitación de tipo a (Amazon Aid Foundation, ONG contra la minería de oro en la Amazonía). Comprobado el 2026-12-15 en https://rdap.org/domain/amazonaid.org: registrador GoDaddy.com, LLC, registrado el 2009-10-27."
+    },
+    {
+      "domain": "amazonas-explorer.com",
+      "note": "\"amazon\" + letras + guion + otra palabra, estructura típica de imitación (Amazonas Explorer, agencia de viajes en Perú). Comprobado el 2026-12-15 en https://rdap.org/domain/amazonas-explorer.com: registrador Network Solutions, LLC, registrado el 1998-02-10."
+    },
+    {
+      "domain": "gogglebox.com",
+      "note": "\"goggle\" está a una letra de \"google\" (GoggleBox, app para organizar cajas de mudanza). Comprobado el 2026-12-14 en https://rdap.org/domain/gogglebox.com: registrador NameCheap, Inc., registrado el 1997-03-08."
+    },
+    {
+      "domain": "googansquad.com",
+      "note": "empieza con \"goog\" (Googan Squad, marca de artículos de pesca). Comprobado el 2026-12-15 en https://rdap.org/domain/googansquad.com: registrador GoDaddy.com, LLC, registrado el 2016-08-05."
+    },
+    {
+      "domain": "googoo.com",
+      "note": "se parece a \"google\" a simple vista (Goo Goo Cluster, dulces de Nashville). Comprobado el 2026-12-15 en https://rdap.org/domain/googoo.com: registrador Network Solutions, LLC, registrado el 1996-07-31."
+    },
+    {
+      "domain": "micros.com",
+      "note": "prefijo de \"microsoft\" (MICROS, sistemas de punto de venta; redirige a Oracle, que no es de las marcas). Comprobado el 2026-12-15 en https://rdap.org/domain/micros.com: registrador MarkMonitor Inc., registrado el 1991-02-08."
+    },
+    {
+      "domain": "microstrategy.com",
+      "note": "empieza con \"micros\" como \"microsoft\" y es del mismo rubro: software (MicroStrategy). La página bloquea consultas automáticas. Comprobado el 2026-12-15 en https://rdap.org/domain/microstrategy.com: registrador CSC Corporate Domains, Inc., registrado el 1996-03-07."
+    },
+    {
+      "domain": "netfli.com",
+      "note": "a una letra de \"netflix\", le falta la x, y es del mismo rubro: redirige a Curiosity Stream, servicio de streaming de documentales. Comprobado el 2026-12-15 en https://rdap.org/domain/netfli.com: registrador SafeNames Ltd., registrado el 2002-01-29."
+    },
+    {
+      "domain": "netfirms.com",
+      "note": "empieza con \"netf\" como \"netflix\" (Netfirms, alojamiento web). La página bloquea consultas automáticas. Comprobado el 2026-12-14 en https://rdap.org/domain/netfirms.com: registrador Domain.com - Network Solutions, LLC, registrado el 1998-09-30."
+    },
+    {
+      "domain": "facepunch.com",
+      "note": "empieza con \"face\" como \"facebook\" (Facepunch Studios, estudio de videojuegos). Comprobado el 2026-12-15 en https://rdap.org/domain/facepunch.com: registrador Cloudflare, Inc., registrado el 2003-04-08."
+    },
+    {
+      "domain": "instapaper.com",
+      "note": "empieza con \"insta\" como \"instagram\" (Instapaper, app para leer artículos más tarde). Comprobado el 2026-12-14 en https://rdap.org/domain/instapaper.com: registrador Tucows Domains Inc., registrado el 2006-11-30."
+    },
+    {
+      "domain": "instacart.com",
+      "note": "\"insta\" + otra palabra, mismo patrón que \"instagram\" (Instacart, compras de supermercado a domicilio). Comprobado el 2026-12-15 en https://rdap.org/domain/instacart.com: registrador Amazon Registrar, Inc., registrado el 1996-10-31."
+    },
+    {
+      "domain": "insta360.com",
+      "note": "empieza con \"insta\" como \"instagram\" (Insta360, cámaras de 360 grados). La página bloquea consultas automáticas. Comprobado el 2026-12-15 en https://rdap.org/domain/insta360.com: registrador Alibaba Cloud Computing (Beijing) Co., Ltd., registrado el 2014-11-21."
+    },
+    {
+      "domain": "whatsappening.com",
+      "note": "contiene \"whatsapp\" completo por casualidad (\"what's happening\"); redirige al canal de YouTube CrazyMikesapps, de reseñas de apps. Comprobado el 2026-12-15 en https://rdap.org/domain/whatsappening.com: registrador GoDaddy.com, LLC, registrado el 2009-05-09."
+    },
+    {
+      "domain": "wassup.com",
+      "note": "suena como \"whatsapp\" (Wassup.com, sitio que hoy muestra un mensaje de despedida). Comprobado el 2026-12-14 en https://rdap.org/domain/wassup.com: registrador Tucows Domains Inc., registrado el 1998-08-27."
+    },
+    {
+      "domain": "paypoint.com",
+      "note": "empieza con \"payp\" como \"paypal\" y es del mismo rubro: pagos (PayPoint, Reino Unido). Comprobado el 2026-12-14 en https://rdap.org/domain/paypoint.com: registrador SafeNames Ltd., registrado el 1996-05-28."
+    },
+    {
+      "domain": "paystack.com",
+      "note": "\"pay\" + otra palabra y del mismo rubro: pagos en línea (Paystack, Nigeria). La página bloquea consultas automáticas. Comprobado el 2026-12-14 en https://rdap.org/domain/paystack.com: registrador Amazon Registrar, Inc., registrado el 2011-07-28."
+    }
+  ]
+}

@@ -3,8 +3,10 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ChevronsLeft, ChevronsRight, Sprout, X } from 'lucide-react';
-import { useEffect, useRef, type Ref } from 'react';
+import { useEffect, useRef, useSyncExternalStore, type Ref } from 'react';
+import { unreviewedCount } from '@/lib/client/radar-emissions';
 import { VIEWS } from '@/lib/client/views';
+import { emissionsStore } from '@/lib/storage/radar-store';
 import { useI18n } from './I18nProvider';
 
 /** Tooltip que aparece a la derecha al pasar el cursor o el foco (Requirement 2.3 y 2.9). */
@@ -28,11 +30,16 @@ interface NavListProps {
 function NavList({ collapsed, onNavigate, firstLinkRef }: NavListProps) {
   const pathname = usePathname();
   const { t } = useI18n();
+  // Brotes en tu terreno sin revisar, visibles desde cualquier vista (cert-radar, Requirement 8.6).
+  const emissions = useSyncExternalStore(emissionsStore.subscribe, emissionsStore.get, emissionsStore.getServer);
+  const pending = unreviewedCount(emissions);
   return (
     <ul className="flex flex-1 flex-col gap-1">
       {VIEWS.map(({ href, labelKey, icon: Icon }, i) => {
         const active = pathname === href;
         const label = t.nav[labelKey];
+        const badge = href === '/radar' && pending > 0 ? pending : 0;
+        const name = badge > 0 ? `${label}, ${t.nav.radarUnreviewed(badge)}` : label;
         return (
           <li key={href}>
             <Link
@@ -40,13 +47,29 @@ function NavList({ collapsed, onNavigate, firstLinkRef }: NavListProps) {
               href={href}
               onClick={onNavigate}
               aria-current={active ? 'page' : undefined}
-              aria-label={collapsed ? label : undefined}
+              aria-label={collapsed || badge > 0 ? name : undefined}
               className={`group relative flex items-center gap-3 rounded-lg px-3 py-2.5 whitespace-nowrap transition-colors ${
                 collapsed ? 'justify-center' : ''
               } ${active ? 'bg-emerald-600 font-semibold text-white' : 'hover:bg-white/10'}`}
             >
-              <Icon className="size-5 shrink-0" aria-hidden="true" />
-              {collapsed ? <Tooltip>{label}</Tooltip> : <span>{label}</span>}
+              <span className="relative shrink-0">
+                <Icon className="size-5" aria-hidden="true" />
+                {badge > 0 && collapsed && (
+                  <span
+                    aria-hidden="true"
+                    data-testid="radar-badge"
+                    className="absolute -top-2 -right-2.5 min-w-5 rounded-full bg-sky-300 px-1 text-center text-xs leading-5 font-bold text-sky-950"
+                  >
+                    {badge}
+                  </span>
+                )}
+              </span>
+              {collapsed ? <Tooltip>{name}</Tooltip> : <span>{label}</span>}
+              {badge > 0 && !collapsed && (
+                <span aria-hidden="true" data-testid="radar-badge" className="ml-auto min-w-6 rounded-full bg-sky-300 px-2 text-center text-sm leading-6 font-bold text-sky-950">
+                  {badge}
+                </span>
+              )}
             </Link>
           </li>
         );

@@ -18,7 +18,8 @@ const OUT_DIR = path.join(ROOT, 'docs', 'img');
 const DOMAINS_FILE = path.join(ROOT, 'examples', 'dominios-prueba.txt');
 const PORT = Number(process.env.PORT ?? 3100);
 const BASE_URL = `http://localhost:${PORT}`;
-const MAX_BYTES = 400 * 1024;
+// La captura completa de la Guía creció al sumar la sección del Radar.
+const MAX_BYTES = 600 * 1024;
 const CHECK_TIMEOUT_MS = 180_000;
 
 const DESKTOP = { width: 1440, height: 900 };
@@ -33,6 +34,10 @@ interface Shot {
   viewport: { width: number; height: number };
   /** Captura toda la página en lugar de solo la ventana. */
   fullPage?: boolean;
+  /** Captura solo este elemento (selector CSS), en lugar de la ventana. */
+  element?: string;
+  /** No espera las revisiones reales: el contenido no depende de ellas. */
+  skipChecks?: boolean;
   /** Qué esperar antes de capturar. */
   ready: (page: Page) => Promise<void>;
 }
@@ -41,7 +46,23 @@ const gardenReady = async (page: Page) => {
   await page.getByRole('list', { name: 'Jardín de certificados' }).waitFor();
 };
 
-const SHOTS: Shot[] = [
+/**
+ * El Radar en Modo demo, con una maleza imitadora y un brote en tu terreno entre las primeras filas. Se pone el flujo en
+ * pausa para que la captura quede estable, y se oculta la notificación de brotes, que tapa la esquina.
+ */
+const radarReady = async (page: Page) => {
+  await page.waitForFunction(
+    () => {
+      const rows = [...document.querySelectorAll<HTMLElement>('ol[aria-label="Flujo de certificados"] > li')].slice(0, 10);
+      return rows.some((r) => r.dataset.kind === 'weed') && rows.some((r) => r.dataset.kind === 'sprout');
+    },
+    undefined,
+    { timeout: 180_000, polling: 50 },
+  );
+  await page.getByRole('button', { name: 'Pausar' }).click();
+  await page.addStyleTag({ content: '[data-testid="emission-toast"]{display:none !important}' });
+};
+const RADAR_VIEWPORT = { width: 1440, height: 1250 };const SHOTS: Shot[] = [
   { file: 'jardin.png', path: '/jardin', theme: 'light', viewport: DESKTOP, ready: gardenReady },
   { file: 'jardin-oscuro.png', path: '/jardin', theme: 'dark', viewport: DESKTOP, ready: gardenReady },
   {
@@ -72,7 +93,33 @@ const SHOTS: Shot[] = [
       await page.getByRole('list', { name: 'Jardín de muestra' }).waitFor();
     },
   },
+  {
+    // Jardín de muestra de la Guía: plantas simuladas, una por estado (Requirement 14.3).
+    file: 'jardin-muestra.png',
+    path: '/guia',
+    theme: 'light',
+    viewport: DESKTOP,
+    element: 'section[aria-labelledby="guia-muestra"]',
+    skipChecks: true,
+    ready: async (page) => {
+      await page.getByRole('list', { name: 'Jardín de muestra' }).waitFor();
+    },
+  },
   { file: 'movil.png', path: '/jardin', theme: 'light', viewport: MOBILE, ready: gardenReady },
+  // El Radar del jardín (cert-radar, tarea 24), siempre en Modo demo: no depende de internet ni de una Fuente CT.
+  { file: 'radar.png', path: '/radar', theme: 'light', viewport: RADAR_VIEWPORT, skipChecks: true, ready: radarReady },
+  { file: 'radar-oscuro.png', path: '/radar', theme: 'dark', viewport: RADAR_VIEWPORT, skipChecks: true, ready: radarReady },
+  {
+    file: 'guia-radar.png',
+    path: '/guia',
+    theme: 'light',
+    viewport: DESKTOP,
+    element: 'section[aria-labelledby="guia-radar"]',
+    skipChecks: true,
+    ready: async (page) => {
+      await page.getByTestId('guide-signals').waitFor();
+    },
+  },
 ];
 
 const nextBin = createRequire(import.meta.url).resolve('next/dist/bin/next');
@@ -109,6 +156,8 @@ async function startServer(): Promise<ChildProcess | null> {
     cwd: ROOT,
     stdio: 'ignore',
     detached: process.platform !== 'win32',
+    // El Radar siempre en Modo demo, aunque haya una Fuente CT configurada en .env.local (cert-radar, Requirement 2.5).
+    env: { ...process.env, CT_SOURCE_URL: '' },
   });
   for (let i = 0; i < 60; i++) {
     if (await isUp()) return server;
@@ -153,6 +202,8 @@ async function newPage(browser: Browser, shot: Shot, domains: string[]): Promise
       localStorage.setItem('cgm.locale', JSON.stringify('es'));
       localStorage.setItem('cgm.theme', JSON.stringify(theme));
       localStorage.setItem('cgm.sidebarCollapsed', JSON.stringify(false));
+      // La explicación de la primera visita del Radar se muestra aparte; en las capturas se deja cerrada.
+      localStorage.setItem('cgm.radar.introDismissed', 'true');
     },
     { list: domains, theme: shot.theme },
   );
@@ -176,7 +227,7 @@ async function capture(browser: Browser, shot: Shot, domains: string[]) {
   const page = await newPage(browser, shot, domains);
   await page.goto(`${BASE_URL}${shot.path}`, { waitUntil: 'networkidle' });
   await shot.ready(page);
-  await waitForChecks(page);
+  if (!shot.skipChecks) await waitForChecks(page);
   await page.evaluate(() => window.scrollTo(0, 0));
   if (shot.fullPage) {
     // Se agranda la ventana a la altura de la página (en lugar de fullPage) para que el menú,
@@ -185,8 +236,15 @@ async function capture(browser: Browser, shot: Shot, domains: string[]) {
     await page.setViewportSize({ width: shot.viewport.width, height });
   }
   const file = path.join(OUT_DIR, shot.file);
-  const { width, height } = page.viewportSize() ?? shot.viewport;
-  await page.screenshot({ path: file, animations: 'disabled', caret: 'hide' });
+  let { width, height } = page.viewportSize() ?? shot.viewport;
+  if (shot.element) {
+    const target = page.locator(shot.element);
+    await target.screenshot({ path: file, animations: 'disabled', caret: 'hide' });
+    const box = await target.boundingBox();
+    if (box) ({ width, height } = { width: Math.round(box.width), height: Math.round(box.height) });
+  } else {
+    await page.screenshot({ path: file, animations: 'disabled', caret: 'hide' });
+  }
   await page.context().close();
 
   const { size } = await stat(file);

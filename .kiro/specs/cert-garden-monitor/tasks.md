@@ -207,12 +207,27 @@
   - [x] 28.3 Actualizar el README si menciona el límite o la importación (no los menciona: sin cambios).
 
 - [x] 29. Verificación
-  - [x] 29.1 `npm run lint`, `npx vitest run` (140 pruebas) y `npx playwright test` (28 pruebas) sin errores.
+  - [x] 29.1 `npm run lint`, `npx vitest run` y `npx playwright test` sin errores.
   - [x] 29.2 Comprobar que, fuera de la vista previa y de los mensajes de resultado, la app se comporta igual: las demás pruebas end-to-end pasan sin cambios.
   - [x] 29.3 Skill `spec-sync` para confirmar que la spec y el código coinciden.
 
+- [x] 30. Certificado sin nombre de titular
+  - `readName` en `tls-check.ts` acepta un nombre vacío. Antes, `no-subject.badssl.com` daba "Error / Interno".
+  - Prueba: `tests/unit/no-subject.test.ts`, con el certificado guardado en `tests/fixtures/no-subject.der`.
+  - _Requirements: 5.3, 5.10_
+- [x] 31. Pruebas de reglas de negocio que faltaban y ajustes de la revisión spec-sync (2026-12-19)
+  - Pruebas nuevas, cada una con el número de requisito en su nombre (`tech.md` regla 5):
+    - `tests/e2e/mvp-rules.spec.ts`: revisión al abrir (8.1), cada 6 horas con reloj simulado y con la lista del momento (8.2), "Revisar ahora" (8.3), columnas y orden de la Lista con ratón y teclado (3.2 y 3.3), orden del jardín (6.9), nombres largos cortados después de un punto (15.4) y archivo de más de 100 KB (16.15);
+    - `tests/unit/handshake-only.test.ts`: el Verificador solo hace el handshake y no envía HTTP, contra un servidor TLS local con un certificado autofirmado de prueba (`tests/fixtures/test-tls-*.pem`) (9.3);
+    - `tests/unit/dev-port.test.ts`: el mensaje de puerto ocupado (1.4).
+  - `scripts/dev.mjs` y el README muestran cómo usar otro puerto en macOS, Linux o WSL (`PORT=3001 npm run dev`) y en PowerShell (`$env:PORT=3001; npm run dev`) (1.4).
+  - La barra superior no muestra "Última revisión" ni "Revisar ahora" en la vista Radar (8.4; spec `cert-radar`, Requirement 13.6).
+  - Las pruebas de 4.10 y 7.5 citan su requisito en el nombre.
+  - Se borran `design.md` y `tasks.md` de la raíz del proyecto, que estaban vacíos y no se usaban.
+  - _Requirements: 1.4, 3.2, 3.3, 4.10, 6.9, 7.5, 8.1–8.4, 9.3, 15.4, 16.15_
+
 - [ ] 12. Verificación final
   - [x] 12.1 `npm run lint` sin errores
-  - [x] 12.2 `npm test` (89 pruebas, unitarias e integración)
-  - [x] 12.3 `npm run test:e2e` (6 pruebas)
+  - [x] 12.2 `npm test` y `npm run test:integration` sin errores
+  - [x] 12.3 `npm run test:e2e` sin errores
   - [ ] 12.4 Revisión manual en el navegador (escritorio, móvil y modo oscuro)

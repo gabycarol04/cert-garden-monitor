@@ -1,0 +1,232 @@
+{
+  "version": 1,
+  "imitations": [
+    {
+      "domain": "paypalverificacion-cuenta.example",
+      "brand": "paypal",
+      "signal": "a"
+    },
+    {
+      "domain": "apple.com-verificacion.login-seguro.test",
+      "brand": "apple",
+      "signal": "a"
+    },
+    {
+      "domain": "miamazonregalos.example",
+      "brand": "amazon",
+      "signal": "a"
+    },
+    {
+      "domain": "soporte.whatsappweb-cuenta.test",
+      "brand": "whatsapp",
+      "signal": "a"
+    },
+    {
+      "domain": "microsoftonline-auth-portal.example",
+      "brand": "microsoft",
+      "signal": "a"
+    },
+    {
+      "domain": "netflix.pagos.actualizar.suscripcion.test",
+      "brand": "netflix",
+      "signal": "a"
+    },
+    {
+      "domain": "instagramverified-badge.example",
+      "brand": "instagram",
+      "signal": "a"
+    },
+    {
+      "domain": "instagrarn.example",
+      "brand": "instagram",
+      "signal": "b"
+    },
+    {
+      "domain": "g00gle-login.test",
+      "brand": "google",
+      "signal": "b"
+    },
+    {
+      "domain": "micro5oft.test",
+      "brand": "microsoft",
+      "signal": "b"
+    },
+    {
+      "domain": "faceb00k-seguridad-cuenta.test",
+      "brand": "facebook",
+      "signal": "b"
+    },
+    {
+      "domain": "vvhatsapp.example",
+      "brand": "whatsapp",
+      "signal": "b"
+    },
+    {
+      "domain": "amaz0n.pedidos.reembolso.test",
+      "brand": "amazon",
+      "signal": "b"
+    },
+    {
+      "domain": "gogle.test",
+      "brand": "google",
+      "signal": "c"
+    },
+    {
+      "domain": "amazom-ofertas.example",
+      "brand": "amazon",
+      "signal": "c"
+    },
+    {
+      "domain": "isntagram.example",
+      "brand": "instagram",
+      "signal": "c"
+    },
+    {
+      "domain": "facebok-login.test",
+      "brand": "facebook",
+      "signal": "c"
+    },
+    {
+      "domain": "applle.example",
+      "brand": "apple",
+      "signal": "c"
+    },
+    {
+      "domain": "whatsap.regalo.premio.test",
+      "brand": "whatsapp",
+      "signal": "c"
+    },
+    {
+      "domain": "xn--pypal-4ve.example",
+      "brand": "paypal",
+      "signal": "d"
+    },
+    {
+      "domain": "xn--pple-soporte-w9j.test",
+      "brand": "apple",
+      "signal": "d"
+    },
+    {
+      "domain": "xn--ggle-drive-compartido-hhra.test",
+      "brand": "google",
+      "signal": "d"
+    },
+    {
+      "domain": "xn--micrsoft-qbh.example",
+      "brand": "microsoft",
+      "signal": "d"
+    },
+    {
+      "domain": "xn--ntflix-pagos-sck.test",
+      "brand": "netflix",
+      "signal": "d"
+    },
+    {
+      "domain": "xn--instgram-46g.login.verificar.example",
+      "brand": "instagram",
+      "signal": "d"
+    }
+  ],
+  "legitimate": [
+    {
+      "domain": "paypad.com",
+      "note": "a una letra de \"paypal\": la l final cambiada por d. Redirige al sitio de Paysign, Inc., empresa de tarjetas prepagadas y pagos, que no es PayPal. Comprobado el 2026-12-13 en https://rdap.org/domain/paypad.com: registrador DomainSpot LLC, registrado el 2002-03-26."
+    },
+    {
+      "domain": "applegate.com",
+      "note": "empieza con \"apple\" (Applegate Farms, embutidos orgánicos). Comprobado el 2026-12-13 en https://rdap.org/domain/applegate.com: registrador SafeNames Ltd., registrado el 1999-09-18."
+    },
+    {
+      "domain": "applevacations.com",
+      "note": "empieza con \"apple\" junto a otra palabra, como una imitación de tipo a (Apple Vacations, agencia de viajes). Comprobado el 2026-12-13 en https://rdap.org/domain/applevacations.com: registrador GoDaddy Corporate Domains, LLC, registrado el 1997-08-26."
+    },
+    {
+      "domain": "appleton.org",
+      "note": "empieza con \"apple\" (redirige al sitio de la ciudad de Appleton, Wisconsin). Comprobado el 2026-12-13 en https://rdap.org/domain/appleton.org: registrador Network Solutions, LLC, registrado el 1996-04-19."
+    },
+    {
+      "domain": "apple-country.com",
+      "note": "\"apple\" como palabra separada por un guion, en un negocio legítimo (Apple Country Realty, inmobiliaria). Comprobado el 2026-12-13 en https://rdap.org/domain/apple-country.com: registrador GoDaddy.com, LLC, registrado el 1997-09-11."
+    },
+    {
+      "domain": "appleone.com",
+      "note": "\"apple\" + otra palabra (AppleOne, agencia de empleo). Comprobado el 2026-12-13 en https://rdap.org/domain/appleone.com: registrador GoDaddy.com, LLC, registrado el 1995-09-10."
+    },
+    {
+      "domain": "bigapplegreeter.org",
+      "note": "contiene \"apple\" en medio (Big Apple Greeter, voluntarios de Nueva York). Comprobado el 2026-12-13 en https://rdap.org/domain/bigapplegreeter.org: registrador Network Solutions, LLC, registrado el 1996-09-20."
+    },
+    {
+      "domain": "amazonwatch.org",
+      "note": "\"amazon\" + otra palabra (Amazon Watch, ONG de la selva amazónica). Comprobado el 2026-12-13 en https://rdap.org/domain/amazonwatch.org: registrador GoDaddy.com, LLC, registrado el 1998-04-03."
+    },
+    {
+      "domain": "amazonconservation.org",
+      "note": "\"amazon\" + otra palabra (Amazon Conservation Association, ONG). Comprobado el 2026-12-13 en https://rdap.org/domain/amazonconservation.org: registrador Register.com - Network Solutions, LLC, registrado el 1998-03-19."
+    },
+    {
+      "domain": "amazone.net",
+      "note": "a una letra de \"amazon\" (AMAZONE, fabricante alemán de maquinaria agrícola). Comprobado el 2026-12-13 en https://rdap.org/domain/amazone.net: registrador COREhub, S.R.L., registrado el 2003-07-02."
+    },
+    {
+      "domain": "amazon-lodge.com",
+      "note": "\"amazon\" como palabra separada por un guion, en un sitio legítimo: corresponde a Piraña Park, un centro de rescate de fauna silvestre, que no es Amazon. Comprobado el 2026-12-13 en https://rdap.org/domain/amazon-lodge.com: registrador GoDaddy.com, LLC, registrado el 1999-10-23."
+    },
+    {
+      "domain": "mapple.com",
+      "note": "termina con \"apple\" dentro de \"mapple\" (Mapple, editorial japonesa de mapas y guías de viaje; el sitio se titula 株式会社マップル). Comprobado el 2026-12-13 en https://rdap.org/domain/mapple.com: registrador GMO Internet Group, Inc. d/b/a Onamae.com, registrado el 1999-12-17."
+    },
+    {
+      "domain": "googie.com",
+      "note": "a una letra de \"google\", la l cambiada por i (sitio de bienes raíces de lujo). Comprobado el 2026-12-13 en https://rdap.org/domain/googie.com: registrador Network Solutions, LLC, registrado el 1998-01-21."
+    },
+    {
+      "domain": "goggles4u.com",
+      "note": "\"goggle\" está a una letra de \"google\" (Goggles4u, tienda de anteojos). Comprobado el 2026-12-13 en https://rdap.org/domain/goggles4u.com: registrador GoDaddy.com, LLC, registrado el 2004-06-02."
+    },
+    {
+      "domain": "goggleworks.org",
+      "note": "\"goggle\" está a una letra de \"google\" (GoggleWorks Center for the Arts, Reading, Pensilvania). Comprobado el 2026-12-13 en https://rdap.org/domain/goggleworks.org: registrador GoDaddy.com, LLC, registrado el 2004-06-26."
+    },
+    {
+      "domain": "microshift.com",
+      "note": "se parece a \"microsoft\" (microSHIFT, componentes de bicicleta). Comprobado el 2026-12-13 en https://rdap.org/domain/microshift.com: registrador Tucows Domains Inc., registrado el 2006-10-16."
+    },
+    {
+      "domain": "minisoft.com",
+      "note": "mismo patrón \"mi...soft\" que \"microsoft\" (Minisoft, Inc., software de envíos). Comprobado el 2026-12-13 en https://rdap.org/domain/minisoft.com: registrador NameCheap, Inc., registrado el 1995-10-29."
+    },
+    {
+      "domain": "netlify.com",
+      "note": "se parece a \"netflix\" a simple vista (Netlify, alojamiento web). Comprobado el 2026-12-13 en https://rdap.org/domain/netlify.com: registrador Name.com, Inc., registrado el 2014-06-09."
+    },
+    {
+      "domain": "netlix.com",
+      "note": "a una letra de \"netflix\", le falta la f (NetLix, sitio web propio). Comprobado el 2026-12-13 en https://rdap.org/domain/netlix.com: registrador Cloudflare, Inc., registrado el 1999-07-20."
+    },
+    {
+      "domain": "facebank.com",
+      "note": "empieza como \"facebook\": \"face\" + \"bank\" (Facebank Group, empresa de tecnología). Comprobado el 2026-12-13 en https://rdap.org/domain/facebank.com: registrador GoDaddy.com, LLC, registrado el 2004-11-26."
+    },
+    {
+      "domain": "instagrid.com",
+      "note": "empieza como \"instagram\": \"instagr\" + \"id\" (Instagrid, estaciones de energía portátiles). Comprobado el 2026-12-13 en https://rdap.org/domain/instagrid.com: registrador Amazon Registrar, Inc., registrado el 2006-09-13."
+    },
+    {
+      "domain": "whatsupgold.com",
+      "note": "se parece a \"whatsapp\": \"whatsup\" + \"gold\" (WhatsUp Gold, software de monitoreo de redes de Progress). Comprobado el 2026-12-13 en https://rdap.org/domain/whatsupgold.com: registrador Key-Systems GmbH, registrado el 1998-04-08."
+    },
+    {
+      "domain": "whatsup.com",
+      "note": "a una letra de \"whatsapp\" (\"what's up\"); el sitio solo muestra una página mínima con el título \"What's Up\". Comprobado el 2026-12-13 en https://rdap.org/domain/whatsup.com: registrador pair Networks, Inc. d/b/a pair Domains, registrado el 1995-03-20."
+    },
+    {
+      "domain": "paypro.nl",
+      "note": "empieza como \"paypal\" y es del mismo rubro: pagos en línea (PayPro, Países Bajos). Comprobado el 2026-12-13 en https://rdap.org/domain/paypro.nl: registrador Exonet B.V., registrado el 2006-05-18."
+    },
+    {
+      "domain": "payplug.com",
+      "note": "empieza como \"paypal\" y es del mismo rubro: pagos en línea (Payplug, Francia). Comprobado el 2026-12-13 en https://rdap.org/domain/payplug.com: registrador Gandi SAS, registrado el 2002-05-13."
+    }
+  ]
+}

@@ -30,6 +30,30 @@ html {
   }
 }
 
+/* Semillas del Radar que cruzan con el viento (cert-radar, Requirements 15.4 y 15.5). */
+@keyframes seed-drift {
+  0% {
+    left: -4%;
+    transform: translateY(0) rotate(-10deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(8deg);
+  }
+  100% {
+    left: 102%;
+    transform: translateY(0) rotate(-10deg);
+  }
+}
+.seed-drift {
+  animation-name: seed-drift;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .seed-drift {
+    animation: none;
+  }
+}
 /* Reporte PDF: al imprimir solo se ve el reporte, siempre en modo claro (Requirement 16.5). */
 @media print {
   html,
